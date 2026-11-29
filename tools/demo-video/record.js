@@ -4,7 +4,7 @@
 //   node record.js film <seed> [--skip=a,b] [--out=name.mp4] [--words=3]
 //
 // The game must be running locally first (repo root: npm run dev, then it serves http://localhost:3000).
-// Set BASE_URL to film another address. Output goes to media/videos/ in the repository.
+// Set BASE_URL to film another address. Output goes to out/ (not in Git); video.js names and files versions.
 const { chromium } = require("playwright");
 const fs = require("fs"), os = require("os"), path = require("path"), { execFileSync } = require("child_process");
 const W = require("wordlist-english");
@@ -119,7 +119,7 @@ async function run(seed, film) {
     list += `file '${name}'\nduration ${((r.frames[i + 1] ? r.frames[i + 1].t : f.t + 0.5) - f.t).toFixed(4)}\n`; });
   list += `file '${String(r.frames.length - 1).padStart(5, "0")}.jpg'\n`;
   fs.writeFileSync(path.join(dir, "list.txt"), list);
-  const out = path.resolve(__dirname, "../../media/videos", opt("out", "clip-seed-" + seed + ".mp4"));
+  const out = path.resolve(__dirname, "out", opt("out", "clip-seed-" + seed + ".mp4"));
   fs.mkdirSync(path.dirname(out), { recursive: true });
   execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", path.join(dir, "list.txt"),
     "-vf", "fps=30,scale=1080:1920:flags=lanczos,format=yuv420p", "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-movflags", "+faststart", out]);
