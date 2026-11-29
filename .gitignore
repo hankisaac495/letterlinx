@@ -4,3 +4,10 @@ node_modules
 letterlinx.zip
 tools/demo-video/out/
 media/
+# Android app build output and signing keys (keys live outside Git: see android/README.md)
+android/build/
+android/app/build/
+android/.gradle/
+android/local.properties
+*.keystore
+*.jks
