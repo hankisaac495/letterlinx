@@ -1,0 +1,20 @@
+{
+  "how-to-play": {
+    "about": "Tutorial: a finger taps GO and traces three words of growing length on a real Brain Booster board.",
+    "size": "1080x1920 vertical, 30 fps",
+    "needs_game": true,
+    "run": ["record.js", "film", "5", "--words=3"]
+  },
+  "countdown": {
+    "about": "Marketing: the last six seconds of a real Brain Booster round, words played fast as the red clock runs out, then the results.",
+    "size": "1080x1920 vertical, 30 fps",
+    "needs_game": true,
+    "run": ["countdown.js", "11"]
+  },
+  "word-grid": {
+    "about": "Marketing: a full screen of letter tiles with words found faster and faster (drawn, not filmed).",
+    "size": "1920x1080 landscape, 60 fps",
+    "needs_game": false,
+    "run": ["wordgrid.js"]
+  }
+}

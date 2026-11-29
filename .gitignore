@@ -2,3 +2,5 @@
 node_modules
 .DS_Store
 letterlinx.zip
+tools/demo-video/out/
+media/

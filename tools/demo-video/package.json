@@ -1,10 +1,13 @@
 {
   "name": "letterlinx-demo-video",
   "private": true,
-  "description": "Records scripted gameplay clips of LetterLinx for videos and tutorials.",
+  "description": "Makes LetterLinx demo, tutorial and marketing videos (kept out of Git).",
   "scripts": {
-    "plan": "node record.js plan",
-    "film": "node record.js film"
+    "video": "node video.js",
+    "plan": "node record.js plan"
   },
-  "dependencies": { "wordlist-english": "1.2.1" }
+  "dependencies": {
+    "@fontsource/nunito": "5.0.18",
+    "wordlist-english": "1.2.1"
+  }
 }

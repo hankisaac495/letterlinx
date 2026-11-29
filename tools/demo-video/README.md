@@ -1,33 +1,58 @@
-# Demo video recorder
+# Demo, tutorial and marketing videos
 
-Records clips of the real LetterLinx game being played, for videos and tutorials: vertical 1080×1920 MP4,
-30 fps, with a finger marker showing each tap and drag. The clips have no sound; add audio in an editor.
+Scripts that make LetterLinx videos. Only the scripts live in Git; the videos themselves don't. Each video is
+saved in `out/` here (ignored by Git), and the versions worth keeping go in the **LetterLinx Videos** folder on
+Google Drive.
 
-It plays Brain Booster, so clips show no game number or date. A seed fixes the board, so the same seed
-films the same game every time.
+## The videos
 
-## Requirements
+Listed in `videos.json`. Run `node video.js` to see them with how many versions are saved.
 
-- Node.js, [Playwright](https://playwright.dev) with Chromium, and `ffmpeg` on the PATH.
-- In this folder: `npm install` (installs the common-words list used to pick recognisable words).
-
-## Use
-
-1. Start the game locally from the repository root: `npm run dev` (no database needed).
-2. Find a good board: `node record.js plan 1 12` lists the words each seed would play.
-3. Film it: `node record.js film 5 --out=how-to-play.mp4`
-
-Options for `film`:
-
-- `--skip=word,word` avoids words you don't want in the clip.
-- `--words=3` sets how many words are played (up to 5). Lengths build to a long final word.
-- `--out=name.mp4` names the file. Clips are saved in `media/videos/`.
-
-`BASE_URL=https://www.letterlinx.com node record.js film 5` films the live site instead, but leaves the
-round in that browser only; nothing is saved to any account.
-
-## Clips made so far
-
-| File | Seed | Words |
+| Video | Size | What it is |
 |---|---|---|
-| `media/videos/how-to-play.mp4` | 5 | VALET, STOOLS, EDUCATOR (60 points) |
+| `how-to-play` | 1080×1920 vertical, 30 fps | Tutorial: a finger taps GO and traces three words of growing length on a real board |
+| `countdown` | 1080×1920 vertical, 30 fps | The last six seconds of a real Brain Booster round as the red clock runs out, then the results |
+| `word-grid` | 1920×1080 landscape, 60 fps | A full screen of letter tiles with words found faster and faster (drawn, not filmed) |
+
+## Making a new version
+
+1. Once: `npm install` in this folder, and have Playwright with Chromium and `ffmpeg` installed.
+2. For filmed videos (`how-to-play`, `countdown`), start the game: `npm run dev` in the repository root.
+3. Make it: `node video.js countdown`
+
+It saves `out/countdown/countdown-<date>-v<N>.mp4` and a `.txt` beside it with the command, the words played,
+the score and the commit it was made from. Version numbers keep counting, so nothing is overwritten.
+
+- `--takes=3` makes three versions in a row. Filmed videos pick words live from the board, so every take is
+  different: make a few and keep the best.
+- `--seed=7` tries a different board (or, for `word-grid`, a different set of words and paths).
+
+Then upload the keepers to Drive and delete the rest. Claude can upload a version for you (ask it to), but only
+files up to about 3 MB; drag bigger ones into the Drive folder yourself. The vertical clips are usually 1–2 MB.
+
+## Drive folder
+
+**LetterLinx Videos** has one folder per video, holding each kept version with its notes file. Name files as
+they come out of `video.js` (`countdown-2026-11-29-v1.mp4`), so the date and version tell them apart.
+
+## Adding a new kind of video
+
+Add an entry to `videos.json`: what it is, its size, whether it needs the game running, and the script to run.
+Scripts take `--out=<file>` (or, for `wordgrid.js`, the file as the first argument) and print a one-line summary
+last, which `video.js` saves in the notes.
+
+## The scripts
+
+- `video.js`: makes versions from `videos.json` and files them.
+- `record.js`: films tutorial clips of the real game. `node record.js plan 1 12` lists the words each seed
+  would play, to pick a good board. Options: `--words=3` (up to 5), `--skip=word,word`.
+- `countdown.js`: films the end of a round. The round plays in real time (about 70 seconds a take); the first
+  ~50 seconds build up a score off camera. Signs in a local demo account (`DemoPlayer`) so the results show no
+  sign-in prompt; `--guest` films signed out. Skips unsuitable words (the WordFinder blocklist and a short list;
+  add more with `--skip=word,word`).
+- `wordgrid.js`: draws the landscape word-grid animation with the game's colours, font, tiles and scoring.
+  Needs no running game; the same seed always gives the same video. `node wordgrid.js x.mp4 1.2 4.5` saves
+  still frames at those seconds instead, for a quick look.
+
+Filmed videos use a fixed random seed, so the board is the same each time a take starts.
+`BASE_URL=https://www.letterlinx.com` films the live site instead; nothing is saved to any account.
