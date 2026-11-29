@@ -2417,7 +2417,7 @@ nav.locked button:not([aria-current="page"]) { opacity: .35; }
   async function loadMonthWinners() {
     const key = modeId;
     if (!monthWinners || monthWinners.key !== key) {
-      try { const r = await call("/api/prize?winners=1&mode=" + encodeURIComponent(modeId), "GET"); if (r.ok) monthWinners = { key, list: r.data.winners || [] }; } catch (e) {}
+      try { const r = await call("/api/prize?winners=1&mode=" + encodeURIComponent(modeId), "GET"); if (r.ok) monthWinners = { key, list: r.data.winners || [], from: r.data.shownFrom }; } catch (e) {}
     }
     renderMonthWinners();
   }
@@ -2428,7 +2428,7 @@ nav.locked button:not([aria-current="page"]) { opacity: .35; }
     const list = monthWinners && monthWinners.key === modeId ? monthWinners.list : [];
     if (!list.length) {
       const li = document.createElement("li"); li.className = "empty";
-      const first = easternMonth() < PRIZE_FIRST ? PRIZE_FIRST : easternMonth();
+      const from = (monthWinners && monthWinners.from) || "2026-11", first = easternMonth() < from ? from : easternMonth();
       li.textContent = t("prize.noWinners", { month: monthLabel(first) }); ol.appendChild(li);
     }
     for (const w of list) {
@@ -2798,15 +2798,22 @@ nav.locked button:not([aria-current="page"]) { opacity: .35; }
       for (const md of d.modes) {
         const info = mo[md.id], w = info.winner, line = el("div", "pa-win");
         line.appendChild(el("b", null, md.name + ":"));
-        if (!w) line.appendChild(el("span", "note", info.players < d.minPlayers ? "no prize: only " + info.players + " of the " + d.minPlayers + " players needed" : "no eligible player"));
+        if (!w) line.appendChild(el("span", "note", info.players < d.minPlayers && mo.month >= d.firstMonth ? "no prize: only " + info.players + " of the " + d.minPlayers + " players needed" : "no eligible player"));
         else {
-          line.appendChild(el("span", null, w.screenName + " · " + w.email + " · " + w.score + " pts · " + ({ notified: "emailed ✓", claimed: "claimed ✓" }[w.status] || "not emailed yet")));
-          const ad = el("div", "pa-addr" + (w.address ? "" : " none"), w.address || "No mailing address in their account yet");
-          line.appendChild(ad);
-          if (w.household) line.appendChild(el("div", "pa-addr none", "⚠ Same address as " + w.household.screenName + ", the " + monthLabel(w.household.month) + " winner. Disqualify this winner (no back-to-back household wins)."));
+          line.appendChild(el("span", null, w.screenName + " · " + w.email + " · " + w.score + " pts · " + ({ notified: "emailed ✓", claimed: "claimed ✓", no_prize: "no prize this month (shown on the leaderboard only)" }[w.status] || "not emailed yet")));
           const acts = el("div", "acts");
           const b = (label, cls, fn) => { const x = el("button", "btn small " + cls, label); x.type = "button"; x.addEventListener("click", fn); acts.appendChild(x); };
           b("View words", "", () => openModal(monthLabel(mo.month) + " · " + w.score + " points", w.words, w.screenName + " · " + w.words.length + " words"));
+          const dq = () => b("Disqualify", "danger", async () => {
+            if (!confirm("Disqualify " + w.screenName + " for " + monthLabel(mo.month) + "? The next eligible player becomes the winner.")) return;
+            try { await call("/api/prize", "POST", { action: "disqualify", month: mo.month, mode: md.id, playerId: w.playerId }); } catch (e) {}
+            loadPrizeAdmin();
+          });
+          if (w.status === "no_prize") { dq(); line.appendChild(acts); }
+          else {
+          const ad = el("div", "pa-addr" + (w.address ? "" : " none"), w.address || "No mailing address in their account yet");
+          line.appendChild(ad);
+          if (w.household) line.appendChild(el("div", "pa-addr none", "⚠ Same address as " + w.household.screenName + ", the " + monthLabel(w.household.month) + " winner. Disqualify this winner (no back-to-back household wins)."));
           b(w.status === "winner" ? "Send winner email" : "Email again", "", async () => {
             if (!confirm("Email " + w.screenName + " (" + w.email + ") that they won " + monthLabel(mo.month) + "?")) return;
             try { const r = await call("/api/prize", "POST", { action: "notify", month: mo.month, mode: md.id }, 20000);
@@ -2819,12 +2826,9 @@ nav.locked button:not([aria-current="page"]) { opacity: .35; }
               amsg(r.ok ? "Marked claimed. Send the prize to " + w.screenName + "." : (r.data && r.data.message) || "Couldn't mark it claimed.", r.ok ? "ok" : "err"); } catch (e) { amsg("Can't reach the server.", "err"); }
             loadPrizeAdmin();
           });
-          b("Disqualify", "danger", async () => {
-            if (!confirm("Disqualify " + w.screenName + " for " + monthLabel(mo.month) + "? The next eligible player becomes the winner.")) return;
-            try { await call("/api/prize", "POST", { action: "disqualify", month: mo.month, mode: md.id, playerId: w.playerId }); } catch (e) {}
-            loadPrizeAdmin();
-          });
+          dq();
           line.appendChild(acts);
+          }
         }
         for (const x of info.disqualified) {
           const dq = el("div", "pa-win"); dq.appendChild(el("span", "note", "Disqualified: " + x.screenName));
