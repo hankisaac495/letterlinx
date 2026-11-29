@@ -5,6 +5,8 @@ const L = require("./_lib.js");
 
 const ZONE = "America/New_York";
 const FIRST_MONTH = process.env.PRIZE_FIRST_MONTH || "2026-12";   // the first month with a prize (the setting is only for testing)
+// Monthly Winners also lists months before the prizes began (top scorer, no prize and none of the prize rules) from this month on
+const SHOWN_FROM = process.env.PRIZE_WINNERS_FROM || "2026-11";
 const MIN_PLAYERS = Number(process.env.PRIZE_MIN_PLAYERS) || 10;   // a language's prize is awarded only if this many members played that month
 const monthOf = (d = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: ZONE, year: "numeric", month: "2-digit" }).format(d).slice(0, 7);
 const validMonth = (m) => /^\d{4}-(0[1-9]|1[0-2])$/.test(m || "");
@@ -81,12 +83,17 @@ async function resolve(p, month, mode, memo) {
 }
 // the winner of one month in one language, ready to show (null if nobody eligible played)
 async function winner(p, month, mode, withEmail, memo = new Map()) {
-  const row = await resolve(p, month, mode, memo);
+  let row;
+  if (month < FIRST_MONTH) {                     // before the prizes: simply the top scorer (an admin can still disqualify)
+    if (month < SHOWN_FROM || month >= monthOf()) return null;
+    const g = await pick(p, month, mode, []);
+    row = g && { player_id: g.player_id, game_id: g.id, status: "no_prize", address: null };
+  } else row = await resolve(p, month, mode, memo);
   if (!row) return null;
   const g = (await p.query(`select g.score, g.words, g.played_at, pl.screen_name, pl.email, pl.address from games g join players pl on pl.id = g.player_id
                              where g.id = $1`, [row.game_id])).rows[0];
   if (!g) return null;
-  const out = { month, mode, screenName: g.screen_name, score: g.score, words: Array.isArray(g.words) ? g.words : [], at: new Date(g.played_at).getTime() };
+  const out = { month, mode, prize: month >= FIRST_MONTH, screenName: g.screen_name, score: g.score, words: Array.isArray(g.words) ? g.words : [], at: new Date(g.played_at).getTime() };
   if (withEmail) Object.assign(out, { playerId: row.player_id, email: g.email, status: row.status, address: row.address || L.addressText(g.address) });
   return out;
 }
@@ -117,10 +124,10 @@ const purgeAddresses = (p) => p.query("update prize_results set address = null w
 
 // finished prize months, newest first (at most `limit`)
 function pastMonths(limit) {
-  const out = []; let m = addMonths(monthOf(), -1);
-  while (m >= FIRST_MONTH && out.length < limit) { out.push(m); m = addMonths(m, -1); }
+  const out = [], first = SHOWN_FROM < FIRST_MONTH ? SHOWN_FROM : FIRST_MONTH; let m = addMonths(monthOf(), -1);
+  while (m >= first && out.length < limit) { out.push(m); m = addMonths(m, -1); }
   return out;
 }
 const monthName = (m, lang) => new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7) - 1, 15)).toLocaleDateString(lang === "es" ? "es" : "en-US", { month: "long", year: "numeric", timeZone: "UTC" });
 
-module.exports = { ZONE, FIRST_MONTH, MIN_PLAYERS, playerCount, monthOf, validMonth, addMonths, inMonth, winner, unlock, addressKey, sameHousehold, purgeAddresses, pastMonths, monthName };
+module.exports = { ZONE, FIRST_MONTH, SHOWN_FROM, MIN_PLAYERS, playerCount, monthOf, validMonth, addMonths, inMonth, winner, unlock, addressKey, sameHousehold, purgeAddresses, pastMonths, monthName };

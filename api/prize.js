@@ -22,7 +22,7 @@ module.exports = L.route(async (req, res, p) => {
       const mode = L.modes[q.mode] ? q.mode : "classic", out = [];
       const memo = new Map();
       for (const m of P.pastMonths(12)) { const w = await P.winner(p, m, mode, false, memo); if (w) out.push(w); }
-      return res.status(200).json({ mode, firstMonth: P.FIRST_MONTH, current: P.monthOf(), winners: out });
+      return res.status(200).json({ mode, firstMonth: P.FIRST_MONTH, shownFrom: P.SHOWN_FROM < P.FIRST_MONTH ? P.SHOWN_FROM : P.FIRST_MONTH, current: P.monthOf(), winners: out });
     }
     const now = P.monthOf(), month = P.validMonth(q.month) ? q.month : now < P.FIRST_MONTH ? P.FIRST_MONTH : now;
     const r = (await p.query("select title, image from prizes where month = $1", [month])).rows[0];
