@@ -1,9 +1,12 @@
 // Films the end of a real Brain Booster round: rapid words as the clock counts down from 0:06, then the results.
 //
-//   node countdown.js <seed> [--out=name.mp4] [--before=16] [--skip=word,word] [--guest]
+//   node countdown.js <seed> [--out=name.mp4] [--start=75] [--maxlen=6] [--skip=word,word] [--guest]
+//
+//   --start=75   build up about this score before filming (default: 16 words, usually 200-300 points)
+//   --maxlen=6   longest word played on camera (default 8); with --start, sets roughly where the score ends
 //
 // The game must be running locally (repo root: npm run dev). The round plays in real time: the first ~50 seconds
-// build up a score off camera (--before = words played then), filming starts at about 0:07, and the finger plays
+// build up a score off camera, filming starts at about 0:07, and the finger plays
 // words as fast as it can until time runs out. Signs in a local demo account first so the results screen shows
 // no sign-in prompt (--guest to film as a signed-out player). Output: out/ (not in Git), 1080x1920, 30 fps.
 const { chromium } = require("playwright");
@@ -54,7 +57,7 @@ const finder = ([common, played, busy]) => {
 };
 
 (async () => {
-  if (!Number.isFinite(seed)) { console.log("usage: node countdown.js <seed> [--out=name.mp4] [--before=8] [--guest]"); process.exit(1); }
+  if (!Number.isFinite(seed)) { console.log("usage: node countdown.js <seed> [--out=name.mp4] [--start=75] [--maxlen=6] [--skip=word,word] [--guest]"); process.exit(1); }
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 3 });   // 1080x1920 frames
   const page = await ctx.newPage();
@@ -64,7 +67,9 @@ const finder = ([common, played, busy]) => {
   if (!args.includes("--guest")) {
     const acct = { email: "demo-video@letterlinx.test", password: "demo-video-1", screenName: "DemoPlayer" };
     await page.evaluate(async (a) => { const post = (b) => fetch("/api/auth", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) });
-      if ((await post({ action: "login", ...a })).status !== 200) await post({ action: "register", ...a }); }, acct);
+      // a fresh account every take, so the results show this round as the best score, not an earlier take's
+      if ((await post({ action: "login", ...a })).status === 200) await fetch("/api/me", { method: "DELETE" });
+      await post({ action: "register", ...a }); }, acct);
     await page.reload(); await page.waitForFunction(() => window.LLX_WORDS && document.querySelector("#go"));
   }
   await page.waitForTimeout(600);
@@ -77,9 +82,10 @@ const finder = ([common, played, busy]) => {
   const played = []; let busy = [];
   const above = (p) => { const out = new Set(p); for (const i of p) for (let j = i - 6; j >= 0; j -= 6) out.add(j); return [...out]; };
   // one word: shortish words keep the pace up; now and then a longer one for the bigger score
-  async function playWord(fast, longer) {
-    const all = await page.evaluate(finder, [COMMON, played, busy]);
-    const fit = all.filter((x) => longer ? x.w.length >= 6 : x.w.length <= 6).sort((a, b) => longer ? b.w.length - a.w.length : a.w.length - b.w.length);
+  const MAXLEN = +opt("maxlen", 8);
+  async function playWord(fast, longer, cap = MAXLEN) {
+    const all = (await page.evaluate(finder, [COMMON, played, busy])).filter((x) => x.w.length <= cap);
+    const fit = all.filter((x) => longer ? x.w.length >= Math.min(6, cap) : x.w.length <= Math.min(6, cap)).sort((a, b) => longer ? b.w.length - a.w.length : a.w.length - b.w.length);
     const pick = fit[0] || all[0]; if (!pick) return null;
     played.push(pick.w);
     const pts = []; for (const i of pick.p) pts.push(await centre(i));
@@ -94,8 +100,12 @@ const finder = ([common, played, busy]) => {
 
   // start the round and build up a score off camera
   await page.click("#go"); await page.waitForTimeout(900);
-  const before = +opt("before", 16);
-  for (let k = 0; k < before && (await left()) > 12; k++) { await playWord(false, k % 2 === 1); await page.waitForTimeout(250); }
+  const start = opt("start") ? +opt("start") : null, score = async () => +(await page.textContent("#score"));
+  if (start == null) for (let k = 0; k < 16 && (await left()) > 12; k++) { await playWord(false, k % 2 === 1); await page.waitForTimeout(250); }
+  else while ((await left()) > 12) {                                 // up to about --start: 4-letter words (5 points) for the last stretch
+    const need = start - (await score()); if (need < 3) break;
+    await playWord(false, need >= 30, need >= 30 ? 6 : need >= 13 ? 5 : 4); await page.waitForTimeout(250);
+  }
   pos = [250, 560]; await page.mouse.move(...pos);
   await page.waitForFunction(() => document.getElementById("time").textContent === "0:07", null, { timeout: 70000, polling: 20 });
   await page.waitForTimeout(600);                                    // film from about 0:06.4: 0:07 shows briefly, then 0:06

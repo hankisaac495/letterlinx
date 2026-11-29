@@ -26,6 +26,9 @@ the score and the commit it was made from. Version numbers keep counting, so not
 - `--takes=3` makes three versions in a row. Filmed videos pick words live from the board, so every take is
   different: make a few and keep the best.
 - `--seed=7` tries a different board (or, for `word-grid`, a different set of words and paths).
+- Other options go to the video's script. For `countdown`, `--start=75 --maxlen=6` builds up about 75 points
+  before filming and plays words of up to 6 letters on camera, ending around 110 (realistic for today's
+  leaderboard); without them a take ends around 250–350.
 
 Then upload the keepers to Drive and delete the rest. Claude can upload a version for you (ask it to), but only
 files up to about 3 MB; drag bigger ones into the Drive folder yourself. The vertical clips are usually 1–2 MB.

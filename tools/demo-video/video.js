@@ -4,6 +4,7 @@
 //   node video.js countdown           make a new version of one
 //   node video.js countdown --takes=3 make several versions to choose from (filmed clips differ every take)
 //   node video.js countdown --seed=7  override the recipe's seed for this run
+//   node video.js countdown --start=75 --maxlen=6   other --options go to the video's script (see its header)
 //
 // Videos are saved outside Git, in out/<video>/<video>-<date>-v<N>.mp4, with a notes file beside each one (the
 // recipe, the words played, the score, and the commit it was made from). Keep the versions you like in the
@@ -36,7 +37,9 @@ for (let k = 0; k < takes; k++) {
   const file = path.join(dir, `${name}-${today}-v${n}.mp4`);
   let run = v.run.slice();
   if (opt("seed")) run = run[0] === "wordgrid.js" ? [...run, "--seed=" + opt("seed")] : run.map((a, i) => (i === (run[0] === "record.js" ? 2 : 1) ? opt("seed") : a));
-  run = run[0] === "wordgrid.js" ? [run[0], file, ...run.slice(1)] : [...run, "--out=" + file];
+  // any other --options are passed to the script (e.g. node video.js countdown --start=75 --maxlen=6)
+  const extra = args.filter((a) => a.startsWith("--") && !/^--(takes|seed)=/.test(a));
+  run = run[0] === "wordgrid.js" ? [run[0], file, ...run.slice(1), ...extra] : [...run, ...extra, "--out=" + file];
   console.log(`Making ${path.relative(process.cwd(), file)} …`);
   const log = execFileSync(process.execPath, run, { cwd: __dirname, stdio: ["ignore", "pipe", "inherit"] }).toString().trim();
   console.log("  " + log.split("\n").pop());
