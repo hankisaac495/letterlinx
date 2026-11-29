@@ -465,6 +465,7 @@ a.btn { display: inline-block; text-decoration: none; text-align: center; }
 .about { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; color: var(--muted); font-size: .9rem; line-height: 1.5; }
 .about h2 { color: var(--ink); }
 .about h3 { font-size: .95rem; font-weight: 800; color: var(--ink); margin-top: 6px; }
+.buildno { margin: -4px 0 0; text-align: center; font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .sitelinks { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 6px; background: var(--surface); border-radius: 12px; padding: 6px 8px; }
 .sitelinks a { color: var(--brand); font-weight: 700; font-size: .88rem; text-decoration: none; padding: 5px 10px; border-radius: 8px; }
 .sitelinks a:active { background: var(--surface-2); }
@@ -729,6 +730,7 @@ nav.locked button:not([aria-current="page"]) { opacity: .35; }
       <button class="btn" id="installBtn" type="button" data-t="install.button" hidden>Instalar</button>
     </div>
     <button class="btn primary" id="replayTour" type="button" data-t="set.tour">Ver de nuevo la presentación</button>
+    <p class="buildno"><span data-t="set.build">Versión</span> <span id="buildNo"></span></p>
     <div class="sitelinks" role="navigation" data-t-label="links.label" aria-label="Más sobre Letra Linx">
       <a href="/about/" data-t="links.about">Acerca de</a>
       <a href="/contact/" data-t="links.contact">Contacto</a>
@@ -1048,6 +1050,8 @@ nav.locked button:not([aria-current="page"]) { opacity: .35; }
 
   /* ---------- game version ---------- */
   /* interface text follows the word language */
+  // The build number shown on the Settings screen. Raise it by one (001.001 → 001.002) with every release to main.
+  const BUILD = "001.001";
   const t = (key, vars) => {
     let str = (window.LLX_I18N[mode.lang] || {})[key] ?? window.LLX_I18N.en[key] ?? key;
     for (const k in vars || {}) str = str.split("{" + k + "}").join(vars[k]);
@@ -2139,6 +2143,7 @@ nav.locked button:not([aria-current="page"]) { opacity: .35; }
   $("themeSeg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; S.theme = b.dataset.v; saveLocal(); renderSettings(); });
   $("audioSeg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; S.audio = b.dataset.v === "on"; saveLocal(); renderSettings(); if (S.audio) { wake(); ding(); } else playThroughSilentSwitch(false); });
   $("replayTour").addEventListener("click", () => openTour());
+  $("buildNo").textContent = BUILD;
 
   /* ---------- leaderboard ---------- */
   const dateFmt = (at) => { try { return new Date(at).toLocaleDateString(mode.lang === "en" ? undefined : mode.lang, { month: "short", day: "numeric", year: "numeric" }); } catch (e) { return ""; } };
