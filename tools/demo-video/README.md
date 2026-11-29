@@ -23,6 +23,15 @@ Options for `film`:
 - `--words=3` sets how many words are played (up to 5). Lengths build to a long final word.
 - `--out=name.mp4` names the file. Clips are saved in `media/videos/`.
 
+### Countdown clips
+
+`node countdown.js 11 --out=brain-booster-countdown.mp4` films the end of a round instead: the finger plays words as
+fast as it can while the clock counts down from 0:06 (red and pulsing), then the clip holds on the results screen.
+The whole round plays in real time (about 70 seconds per take); the first ~50 seconds build up a score off camera.
+It signs in a local demo account (`DemoPlayer`) so the results show no sign-in prompt; `--guest` films signed out.
+Words are picked live from the board, so each take differs even with the same seed: film a few and keep the best.
+Unsuitable words are skipped (the WordFinder blocklist plus a short list; add more with `--skip=word,word`).
+
 `BASE_URL=https://www.letterlinx.com node record.js film 5` films the live site instead, but leaves the
 round in that browser only; nothing is saved to any account.
 
@@ -31,3 +40,4 @@ round in that browser only; nothing is saved to any account.
 | File | Seed | Words |
 |---|---|---|
 | `media/videos/how-to-play.mp4` | 5 | VALET, STOOLS, EDUCATOR (60 points) |
+| `media/videos/brain-booster-countdown.mp4` | 11 | Countdown from 0:06: BEDS, HURL, TAILSPIN, THEN, PALS (290 → 345), then results |
