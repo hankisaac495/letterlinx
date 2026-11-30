@@ -7,7 +7,7 @@ Android version it targets.
 
 - Package name: `com.letterlinx.app` (permanent)
 - Made with [Bubblewrap](https://github.com/GoogleChromeLabs/bubblewrap) from `twa-manifest.json`
-- Targets Android 16 (API 36), runs on Android 5 and later (API 21)
+- Targets Android 16 (API 36), runs on Android 7 and later (API 24, the minimum for Play's automatic protection)
 
 ## Signing keys (never in Git)
 
