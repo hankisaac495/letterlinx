@@ -11,3 +11,5 @@ android/.gradle/
 android/local.properties
 *.keystore
 *.jks
+tools/demo-video/promo/clips/
+tools/demo-video/promo/voice.mp3

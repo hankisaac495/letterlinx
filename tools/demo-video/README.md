@@ -12,6 +12,7 @@ Listed in `videos.json`. Run `node video.js` to see them with how many versions 
 |---|---|---|
 | `how-to-play` | 1080×1920 vertical, 30 fps | Tutorial: a finger taps GO and traces three words of growing length on a real board |
 | `countdown` | 1080×1920 vertical, 30 fps | The last six seconds of a real Brain Booster round as the red clock runs out, then the results |
+| `promo` | 1920×1080 landscape, 30 fps, with sound | The 60-second promo: your voiceover, real gameplay in a phone frame, captions, title cards |
 | `word-grid` | 1920×1080 landscape, 60 fps | A full screen of letter tiles with words found faster and faster (drawn, not filmed) |
 
 ## Making a new version
@@ -37,6 +38,15 @@ files up to about 3 MB; drag bigger ones into the Drive folder yourself. The ver
 
 **LetterLinx Videos** has one folder per video, holding each kept version with its notes file. Name files as
 they come out of `video.js` (`countdown-2026-11-29-v1.mp4`), so the date and version tell them apart.
+
+## The promo video
+
+1. Record the gameplay clips: `node promo/clips.js` (the game must be running against the demo-player database from
+   `tools/learn-shots/leaderboards.js`; `BASE_URL` sets its address). They're saved in `promo/clips/`, not in Git.
+2. Put the voiceover in `promo/voice.mp3` (also kept out of Git).
+3. Time the scenes in `promo/scenes.json`: each scene starts in the pause before its line. To list the pauses:
+   `ffmpeg -i promo/voice.mp3 -af silencedetect=noise=-35dB:d=0.35 -f null -`
+4. Build: `node video.js promo`. Captions, headlines and title cards are in `promo/build.js` and `scenes.json`.
 
 ## Adding a new kind of video
 
