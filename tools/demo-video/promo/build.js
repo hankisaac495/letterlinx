@@ -14,7 +14,7 @@ const HERE = __dirname, CFG = JSON.parse(fs.readFileSync(path.join(HERE, "scenes
 const FPS = 30, XF = 0.4, W = 1920, H = 1080;
 const PHONE = { x: 1206, y: 66, w: 532, h: 946, r: 44, bezel: 14 };          // the phone's screen, 9:16 like the clips
 const font = (w) => "data:font/woff2;base64," + fs.readFileSync(require.resolve("@fontsource/nunito/files/nunito-latin-" + w + "-normal.woff2")).toString("base64");
-const img = (f) => "data:image/png;base64," + fs.readFileSync(f).toString("base64");
+const img = (f) => "data:image/" + (f.endsWith(".svg") ? "svg+xml" : "png") + ";base64," + fs.readFileSync(f).toString("base64");
 const esc = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;");
 const C = { bg1: "#0C6B7A", bg2: "#07434D", gold: "#FFBE2E", goldEdge: "#99721C", goldInk: "#2B1E00", white: "#FFFFFF", soft: "#D6ECEF", ink: "#10303B", tile: "#FFFFFF", edge: "#9CC3CB" };
 
@@ -70,7 +70,7 @@ const cards = {
   literacy: (s) => page(`<div class="center">
       <div class="tiles">${"PLAY".split("").map((l, i) => `<b class="a on" data-in="${.1 + i * .12}" data-s=".6" data-d="0">${l}</b>`).join("")}</div>
       <div class="a text big" data-in=".8" style="max-width:1380px">${esc(s.text)}</div></div>`),
-  // the ending: tagline, call to action, and Google's "Get it on Google Play" badge if promo/google-play-badge.png exists
+  // the ending: tagline, call to action, and Google's official "Get it on Google Play" badge (the file named by "badge", PNG or SVG)
   end: (s) => { const badge = s.badge && fs.existsSync(path.resolve(HERE, "..", s.badge)) ? path.resolve(HERE, "..", s.badge) : null;
     return page(`<div class="center" style="gap:34px">
       <div class="a" data-in=".1" data-s=".85" style="display:flex;align-items:center;gap:30px">${mark(78)}<span class="headline" style="font-size:136px">LetterLinx</span></div>
