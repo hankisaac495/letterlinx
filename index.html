@@ -561,11 +561,11 @@ nav.locked button:not([aria-current="page"]) { opacity: .35; }
 /* Tour */
 #tour { position: fixed; inset: 0; z-index: 30; background: var(--bg); display: flex; flex-direction: column;
   padding: 0 0 calc(env(safe-area-inset-bottom, 0px) + 16px); }
-/* the site's page links across the top of the tour (as on the About and Learn pages); Learn stands out */
+/* the site's page links across the top of the tour (as on the About and Learn pages); Play Now! stands out */
 .tournav { flex: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 4px; background: var(--accent); margin-bottom: 12px;
   padding: calc(env(safe-area-inset-top, 0px) + 6px) max(8px, env(safe-area-inset-right, 0px)) 6px max(8px, env(safe-area-inset-left, 0px)); }
 .tournav a { color: var(--accent-ink); text-decoration: none; font-weight: 800; font-size: .95rem; padding: 6px 12px; border-radius: 9px; white-space: nowrap; }
-.tournav a:first-child { background: var(--accent-ink); color: var(--accent); }
+.tournav a.go { background: var(--accent-ink); color: var(--accent); }
 .tournav a:focus-visible { outline: 3px solid var(--accent-ink); outline-offset: 1px; }
 @media (max-width: 480px) { .tournav { gap: 2px 0; } .tournav a { padding: 6px 8px; font-size: .9rem; } }
 @media (max-width: 400px) { .tournav a { padding: 6px 6px; font-size: .84rem; } }
@@ -898,7 +898,7 @@ nav.locked button:not([aria-current="page"]) { opacity: .35; }
 <!-- TOUR -->
 <div id="tour" hidden>
   <nav class="tournav" data-t-label="links.label" aria-label="More about LetterLinx">
-    <a href="/learn/" data-t="nav.learn">Learn</a><a href="/about/" data-t="nav.about">About</a><a href="/contact/" data-t="nav.contact">Contact</a><a href="/privacy/" data-t="nav.privacy">Privacy Policy</a><a href="/prizes/" data-t="nav.prizes">Prizes</a>
+    <a href="/about/" data-t="nav.about">About</a><a href="/learn/" data-t="nav.learn">Learn</a><a href="/prizes/" data-t="nav.prizes">Prizes</a><a href="/contact/" data-t="nav.contact">Contact</a><a href="#" class="go" id="tourPlay" data-t="nav.play">Play Now!</a>
   </nav>
   <div id="slides">
     <div class="slide first">
@@ -2921,7 +2921,9 @@ nav.locked button:not([aria-current="page"]) { opacity: .35; }
   }
   addEventListener("resize", () => requestAnimationFrame(fitHero));
   // the tour ends on the Games screen, so new players pick which game to play
-  $("playNow").addEventListener("click", () => { $("tour").hidden = true; S.tourSeen = true; S.mode = modeId; saveLocal(); show("games"); });
+  const tourDone = (e) => { if (e) e.preventDefault(); $("tour").hidden = true; S.tourSeen = true; S.mode = modeId; saveLocal(); show("games"); };
+  $("playNow").addEventListener("click", () => tourDone());
+  $("tourPlay").addEventListener("click", tourDone);                // Play Now! in the tour's top links
 
   /* ---------- boot ---------- */
   function renderAll() { applyText(); renderSignState(); renderInstall(); renderVariants(); renderSettings(); renderModes(); renderLeaderboard(); renderAccount(); paint(); }
