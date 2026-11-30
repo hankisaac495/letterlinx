@@ -2,7 +2,7 @@
 title: LetterLinx FAQ: Answers to Common Questions
 description: Answers to common questions about LetterLinx: cost, accounts, leaderboards, the dictionary, playing in Spanish, the monthly prize, installing the game on your phone, and your data.
 slug: faq
-order: 8
+order: 9
 kind: guide
 updated: 2026-11-30
 author: The LetterLinx team
@@ -59,7 +59,7 @@ By word length only: 3 letters score 3, 4 score 5, 5 score 10, 6 score 15, 7 sco
 
 ### Why am I not on the leaderboard?
 
-To appear, you need to be signed in, and your email address needs to be confirmed. Look for the confirmation code we emailed you when you signed up, or ask for a new one on the Account tab. The Linx Daily and Brain Booster leaderboards show the top 10.
+To appear, you need to be signed in, and your email address needs to be confirmed. There's a tour of every leaderboard in [Leaderboards and reactions](/learn/leaderboards-reactions/). Look for the confirmation code we emailed you when you signed up, or ask for a new one on the Account tab. The Linx Daily and Brain Booster leaderboards show the top 10.
 
 ### When do the leaderboards reset?
 
@@ -71,7 +71,7 @@ Linx Daily, yes: play as many rounds as you like, and your best score of the day
 
 ### What are reactions?
 
-Signed-in players can send each other a preset reaction, like "Great game!", about a score on the leaderboard. Reactions disappear after 48 hours, and you can switch them off on the Account tab.
+Signed-in players can send each other a preset reaction, like "Great game!", about a score on the leaderboard. Reactions disappear after 48 hours, and you can switch them off on the Account tab. [Leaderboards and reactions](/learn/leaderboards-reactions/) explains it all.
 
 ## Languages
 
