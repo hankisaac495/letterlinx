@@ -116,7 +116,7 @@ h2 { font-family: var(--display); font-size: 1.3rem; font-weight: 800; text-wrap
   .linx span { width: 80px; height: 80px; font-size: 2.4rem; border-radius: 16px; }
   .linx::before { left: 40px; right: 40px; }
   .tagline { font-size: 1.45rem; }
-  #tour .slide.first { --hs: clamp(26px, calc((100svh - 560px) / 6), 64px); }
+  #tour .slide.first { --hs: clamp(26px, calc((100svh - 595px) / 6), 64px); }
   .demo { grid-template-columns: repeat(4, 76px); grid-template-rows: repeat(3, 76px); }
   .points div { padding: 9px 16px; }
   .ways { max-width: 460px; }
@@ -562,7 +562,15 @@ nav.locked button:not([aria-current="page"]) { opacity: .35; }
 
 /* Tour */
 #tour { position: fixed; inset: 0; z-index: 30; background: var(--bg); display: flex; flex-direction: column;
-  padding: calc(env(safe-area-inset-top, 0px) + 12px) 0 calc(env(safe-area-inset-bottom, 0px) + 16px); }
+  padding: 0 0 calc(env(safe-area-inset-bottom, 0px) + 16px); }
+/* the site's page links across the top of the tour (as on the About and Learn pages); Learn stands out */
+.tournav { flex: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 4px; background: var(--accent); margin-bottom: 12px;
+  padding: calc(env(safe-area-inset-top, 0px) + 6px) max(8px, env(safe-area-inset-right, 0px)) 6px max(8px, env(safe-area-inset-left, 0px)); }
+.tournav a { color: var(--accent-ink); text-decoration: none; font-weight: 800; font-size: .95rem; padding: 6px 12px; border-radius: 9px; white-space: nowrap; }
+.tournav a:first-child { background: var(--accent-ink); color: var(--accent); }
+.tournav a:focus-visible { outline: 3px solid var(--accent-ink); outline-offset: 1px; }
+@media (max-width: 480px) { .tournav { gap: 2px 0; } .tournav a { padding: 6px 8px; font-size: .9rem; } }
+@media (max-width: 400px) { .tournav a { padding: 6px 6px; font-size: .84rem; } }
 #slides { flex: 1; min-height: 0; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
 #slides::-webkit-scrollbar { display: none; }
 .slide { flex: 0 0 100%; scroll-snap-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -585,12 +593,12 @@ nav.locked button:not([aria-current="page"]) { opacity: .35; }
 /* on the tour's first screen the logo is exactly as wide as the board below it: both follow --hs */
 .slide.first .herologo { font-size: calc(var(--hs) * 6 / 7.03); margin: 0 0 10px; line-height: 1.1; }
 /* the board takes what height is left after the logo, text, language picker and buttons */
-.slide.first { gap: 12px; --hs: clamp(26px, calc((100svh - 460px) / 6), 46px); }
+.slide.first { gap: 12px; --hs: clamp(26px, calc((100svh - 495px) / 6), 46px); }
 .demo.hero { grid-template-columns: repeat(6, var(--hs)); grid-template-rows: repeat(6, var(--hs)); cursor: pointer; }
 .demo.hero polyline { stroke-width: .11; stroke-opacity: .8; }
 @media (max-height: 640px) {
   .slide.first .heroIntro { display: none; }               /* short screens: the board says it instead */
-  #tour .slide.first { --hs: clamp(26px, calc((100svh - 400px) / 6), 46px); }
+  #tour .slide.first { --hs: clamp(26px, calc((100svh - 435px) / 6), 46px); }
 }
 .tagline { font-family: var(--display); font-weight: 800; font-size: 1.15rem; color: var(--brand); }
 .demo { position: relative; display: grid; grid-template-columns: repeat(4, 54px); grid-template-rows: repeat(3, 54px); isolation: isolate; }
@@ -891,6 +899,9 @@ nav.locked button:not([aria-current="page"]) { opacity: .35; }
 
 <!-- TOUR -->
 <div id="tour" hidden>
+  <nav class="tournav" data-t-label="links.label" aria-label="Más sobre Letra Linx">
+    <a href="/learn/" data-t="nav.learn">Guías</a><a href="/about/" data-t="nav.about">Acerca de</a><a href="/contact/" data-t="nav.contact">Contacto</a><a href="/privacy/" data-t="nav.privacy">Privacidad</a><a href="/prizes/" data-t="nav.prizes">Premios</a>
+  </nav>
   <div id="slides">
     <div class="slide first">
       <h1 class="herologo"><span class="mark" aria-hidden="true"><i>L</i><i>I</i><i>N</i><i>X</i></span><span data-t="app.name">Letra Linx</span></h1>
@@ -1083,6 +1094,7 @@ nav.locked button:not([aria-current="page"]) { opacity: .35; }
       if (!r) continue;
       const d = document.createElement("div"), b = document.createElement("b"); d.textContent = r[0] + " "; b.textContent = r[1]; d.appendChild(b); tbl.appendChild(d);
     }
+    if (typeof fitHero === "function") requestAnimationFrame(() => fitHero());
   }
 
   const browserLang = (navigator.language || "").slice(0, 2).toLowerCase();
@@ -2900,7 +2912,16 @@ nav.locked button:not([aria-current="page"]) { opacity: .35; }
     step();
   }
   $("heroGrid").addEventListener("click", playHero);
-  function openTour() { $("tour").hidden = false; slides.scrollLeft = 0; setDots(); playHero(); }
+  function openTour() { $("tour").hidden = false; slides.scrollLeft = 0; setDots(); playHero(); fitHero(); }
+  // The first slide's board (and the logo, which matches its width) is sized from the screen height in CSS. Where the
+  // text runs longer than that allows (Spanish on a small phone, say), shrink the board until the slide fits.
+  function fitHero() {
+    if ($("tour").hidden) return;
+    const sl = document.querySelector(".slide.first"); sl.style.removeProperty("--hs");
+    let hs = $("heroGrid").getBoundingClientRect().width / 6;
+    while (sl.scrollHeight > sl.clientHeight + 1 && hs > 22) { hs -= 2; sl.style.setProperty("--hs", hs + "px"); }
+  }
+  addEventListener("resize", () => requestAnimationFrame(fitHero));
   // the tour ends on the Games screen, so new players pick which game to play
   $("playNow").addEventListener("click", () => { $("tour").hidden = true; S.tourSeen = true; S.mode = modeId; saveLocal(); show("games"); });
 
