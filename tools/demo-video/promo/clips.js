@@ -1,6 +1,6 @@
 // Records the real-gameplay clips for the promo video (tools/demo-video/promo/), 1080x1920 at 30 fps each.
 //
-//   node promo/clips.js [name ...]        (from tools/demo-video; no names = all clips)
+//   node promo/clips.js [name ...] [--lang=es]   (from tools/demo-video; no names = all clips; --lang=es films Letra Linx)
 //
 // Needs the game running locally against a database with the demo players from tools/learn-shots/leaderboards.js
 // (BASE_URL, default http://localhost:3201), because the leaderboard clip signs in as the demo player WordNerd.
@@ -13,7 +13,23 @@ const BASE = process.env.BASE_URL || "http://localhost:3201", OUT = path.join(__
 const SAMPLES = require("../../../api/_wf_samples.js");
 const BLOCK = require("../../../wordfinder-blocklist.js").en.map((w) => w.toLowerCase());
 const SKIP = new Set(["heroin", "drug", "drugs", "kill", "kills", "dead", "die", "died", "dies", "damn", "hell", "sexy", "gun", "guns", "beer", "wine", "pantie"]);
-const COMMON = [...W["english/10"], ...W["english/20"]].filter((x) => /^[a-z]{4,7}$/.test(x) && !SKIP.has(x) && !BLOCK.some((b) => b.length >= 3 ? x.includes(b) : x === b));
+const LANG = (process.argv.find((a) => a.startsWith("--lang=")) || "--lang=en").split("=")[1];      // en, or es for Letra Linx
+const COMMON_EN = [...W["english/10"], ...W["english/20"]].filter((x) => /^[a-z]{4,7}$/.test(x) && !SKIP.has(x) && !BLOCK.some((b) => b.length >= 3 ? x.includes(b) : x === b));
+// everyday Spanish words (no accents, as the game uses; Ñ kept); only those in the game's dictionary get played
+const COMMON_ES = ("casa casas perro perros gato gatos mesa mesas silla libro libros agua fuego tierra cielo luna mundo ciudad pueblo calle " +
+  "camino puerta ventana campo monte playa arena piedra arbol flor flores hoja rama fruta pera limon naranja fresa leche queso carne pollo arroz " +
+  "sopa azucar cafe mano manos cara boca nariz pelo dedo brazo pierna padre madre hijo hija amigo amiga nombre tiempo noche tarde semana hora " +
+  "verde rojo azul negro blanco grande bueno nuevo viejo joven alto bajo largo corto feliz rapido lento fuerte claro oscuro frio calor bonito lindo " +
+  "comer beber jugar leer cantar bailar correr saltar nadar mirar hablar pensar sentir vivir amar querer poder saber tener hacer decir venir salir " +
+  "entrar abrir cerrar ganar perder buscar contar sumar letra letras palabra juego juegos tablero reloj punto puntos premio premios reto retos tema " +
+  "temas pista pistas mente idea ideas color numero lago isla pais tren coche barco avion nube nubes lluvia nieve viento plata mapa carta papel lapiz " +
+  "clase escuela nota notas dato sonido musica canto cuento risa vida salud fiesta regalo caja cama plato vaso taza olla horno llave lado centro norte " +
+  "rato total final inicio parte grupo equipo lobo toro vaca cerdo oveja cabra burro raton conejo pato gallo leon tigre mono zorro rana ranas nido " +
+  "nino nina ninos sueño sueños montaña baño señor señal pequeño año años dueño otoño mañana diente dientes gente tarea trabajo dinero precio " +
+  "camisa zapato sombrero ropa verano invierno arena orilla barrio parque jardin cocina sala techo pared suelo piso mundo tienda mercado").split(" ");
+const ESBLOCK = require("../../../wordfinder-blocklist.js").es.map((w) => w.toLowerCase());
+const COMMON = LANG === "es" ? [...new Set(COMMON_ES)].filter((x) => /^[a-zñ]{4,7}$/.test(x) && !ESBLOCK.some((b) => b.length >= 3 ? x.includes(b) : x === b)) : COMMON_EN;
+const DICT_GLOBAL = LANG === "es" ? "LLX_WORDS_ES" : "LLX_WORDS", PRE = LANG === "es" ? "/es" : "";
 
 // a finger marker that follows the pointer, as in the other recorded clips
 const FINGER = `addEventListener("DOMContentLoaded", () => {
@@ -29,9 +45,9 @@ const FINGER = `addEventListener("DOMContentLoaded", () => {
 });`;
 
 // common words on the board, with their tile paths
-const finder = ([common, busy]) => {
+const finder = ([common, busy, dict]) => {
   const C = 6, R = 10, L = [...document.querySelectorAll("#board .tile span")].map((s) => s.textContent.toLowerCase());
-  const D = new Set(window.LLX_WORDS.split("|")), words = new Set(common.filter((w) => D.has(w))), pre = new Set();
+  const D = new Set(window[dict].split("|")), words = new Set(common.filter((w) => D.has(w))), pre = new Set();
   for (const w of words) for (let i = 1; i <= w.length; i++) pre.add(w.slice(0, i));
   const adj = (i) => { const o = []; for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { const r = Math.floor(i / C) + dr, c = i % C + dc; if ((dr || dc) && r >= 0 && r < R && c >= 0 && c < C) o.push(r * C + c); } return o; };
   const found = new Map();
@@ -43,14 +59,14 @@ const finder = ([common, busy]) => {
 
 async function film(b, name, variant, script, opts = {}) {
   const ctx = await b.newContext({ viewport: { width: 432, height: 768 }, deviceScaleFactor: 2.5, colorScheme: opts.theme || "light" });
-  await ctx.addInitScript((s) => localStorage.setItem("letterlinx.v1", JSON.stringify(s)), { tourSeen: true, variant, audio: false, theme: opts.theme || "light" });
+  await ctx.addInitScript((s) => localStorage.setItem("letterlinx.v1", JSON.stringify(s)), { tourSeen: true, variant, audio: false, theme: opts.theme || "light", ...(LANG === "es" ? { mode: "es" } : {}) });
   await ctx.addInitScript(FINGER);
   const page = await ctx.newPage();
   if (opts.signIn) {
-    await page.goto(BASE + "/");
+    await page.goto(BASE + PRE + "/");
     await page.evaluate((a) => fetch("/api/auth", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "login", ...a }) }), opts.signIn);
   }
-  await page.goto(BASE + (opts.path || "/")); await page.waitForFunction(() => window.LLX_WORDS && document.querySelector("#go")); await page.waitForTimeout(900);
+  await page.goto(BASE + PRE + (opts.path || "/")); await page.waitForFunction((g) => window[g] && document.querySelector("#go"), DICT_GLOBAL); await page.waitForTimeout(900);
   let pos = [300, 560];
   const h = {
     page, wait: (ms) => page.waitForTimeout(ms),
@@ -65,7 +81,7 @@ async function film(b, name, variant, script, opts = {}) {
     trace: async (tiles, per) => { const pts = []; for (const i of tiles) pts.push(await h.centre(i));
       await h.glide(pts[0][0], pts[0][1], 260); await page.mouse.down(); await page.waitForTimeout(60);
       for (const q of pts.slice(1)) await h.glide(q[0], q[1], per); await page.waitForTimeout(70); await page.mouse.up(); },
-    words: (busy = []) => page.evaluate(finder, [COMMON, busy]),
+    words: (busy = []) => page.evaluate(finder, [COMMON, busy, DICT_GLOBAL]),
   };
   // record: screencast frames with their timestamps
   const frames = [], cdp = await ctx.newCDPSession(page);
@@ -125,7 +141,7 @@ const CLIPS = {
   "wordfinder": ["wordfinder", async (h) => {
     await h.finger(true); await h.wait(1500);
     await h.tap(...(await h.at("#go"))); await h.wait(1600);
-    const all = SAMPLES.flatMap((s) => s.en.words.map((x) => x.word));
+    const all = SAMPLES.flatMap((s) => s[LANG === "es" ? "es" : "en"].words.map((x) => x.word));
     const paths = await h.page.evaluate((all) => { const g = [...document.querySelectorAll("#board .tile span")].map((s) => s.textContent);
       return all.map((x) => window.LLX_WF.findPath(g, window.LLX_WF.normalizeWord(x).key)).filter(Boolean); }, all);
     for (const p of paths.slice(0, 2)) { await h.trace(p, 140); await h.wait(800); }
@@ -142,7 +158,7 @@ const CLIPS = {
     await h.wait(900);
     const name = await h.page.$('#players button.namebtn:text-is("QuickFox")');
     const r = await name.boundingBox(); await h.tap(r.x + r.width / 2, r.y + r.height / 2); await h.wait(1100);
-    const g = await (await h.page.$('#reactGrid button:has-text("Great game!")')).boundingBox();
+    const g = await (await h.page.$("#reactGrid button >> nth=0")).boundingBox();      // the first reaction: Great game! / ¡Genial!
     await h.tap(g.x + g.width / 2, g.y + g.height / 2); await h.wait(1700);
   }, { signIn: { email: "wordnerd@demo.test", password: "demo-password-1" } }],
 };
@@ -153,7 +169,7 @@ const CLIPS = {
   const b = await chromium.launch();
   for (const [name, [variant, script, opts]] of Object.entries(CLIPS)) {
     if (want.length && !want.includes(name)) continue;
-    await film(b, name + (theme ? "-" + theme : ""), variant, script, { ...(opts || {}), theme });
+    await film(b, name + (LANG === "es" ? "-es" : "") + (theme ? "-" + theme : ""), variant, script, { ...(opts || {}), theme });
   }
   await b.close();
 })().catch((e) => { console.error(e); process.exit(1); });

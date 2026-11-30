@@ -35,5 +35,15 @@
     "run": [
       "promo/build.js"
     ]
+  },
+  "promo-es": {
+    "about": "Marketing: the Letra Linx (Spanish) promo with the Spanish voiceover. Clips: node promo/clips.js --lang=es; voice: promo/voice-es.mp3; timings: promo/scenes-es.json.",
+    "size": "1920x1080 landscape, 30 fps, with sound",
+    "needs_game": false,
+    "outFirst": true,
+    "run": [
+      "promo/build.js",
+      "--scenes=promo/scenes-es.json"
+    ]
   }
 }
