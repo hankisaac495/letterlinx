@@ -76,7 +76,11 @@
       "id": "end",
       "from": 50.9,
       "to": 60,
-      "card": "end"
+      "card": "end",
+      "tagline": "Link letters. Find words. Keep your mind sharp.",
+      "cta": "Play online at LetterLinx.com",
+      "sub": "or download the app today!",
+      "badge": "promo/google-play-badge.png"
     }
   ]
 }

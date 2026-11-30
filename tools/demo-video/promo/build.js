@@ -70,10 +70,13 @@ const cards = {
   literacy: (s) => page(`<div class="center">
       <div class="tiles">${"PLAY".split("").map((l, i) => `<b class="a on" data-in="${.1 + i * .12}" data-s=".6" data-d="0">${l}</b>`).join("")}</div>
       <div class="a text big" data-in=".8" style="max-width:1380px">${esc(s.text)}</div></div>`),
-  end: () => page(`<div class="center" style="gap:40px">
+  // the ending: tagline, call to action, and Google's "Get it on Google Play" badge if promo/google-play-badge.png exists
+  end: (s) => { const badge = s.badge && fs.existsSync(path.resolve(HERE, "..", s.badge)) ? path.resolve(HERE, "..", s.badge) : null;
+    return page(`<div class="center" style="gap:34px">
       <div class="a" data-in=".1" data-s=".85" style="display:flex;align-items:center;gap:30px">${mark(78)}<span class="headline" style="font-size:136px">LetterLinx</span></div>
-      <div class="a text big" data-in=".55" style="color:${C.gold}">Link letters. Find words. Keep your mind sharp.</div>
-      <div class="a" data-in="3.4" style="font-weight:900;font-size:58px;background:${C.gold};color:${C.goldInk};padding:20px 46px;border-radius:26px;box-shadow:0 8px 0 ${C.goldEdge}">Play free at LetterLinx.com</div></div>`),
+      <div class="a text big" data-in=".55" style="color:${C.gold}">${esc(s.tagline)}</div>
+      <div class="a" data-in="3.2" style="font-weight:900;font-size:58px;background:${C.gold};color:${C.goldInk};padding:20px 46px;border-radius:26px;box-shadow:0 8px 0 ${C.goldEdge}">${esc(s.cta)}</div>
+      <div class="a" data-in="3.7" style="display:flex;align-items:center;gap:28px;font-weight:800;font-size:44px">${esc(s.sub)}${badge ? `<img src="${img(badge)}" style="height:96px">` : ""}</div></div>`); },
 };
 
 const ff = (args) => execFileSync("ffmpeg", ["-y", "-loglevel", "error", ...args]);
