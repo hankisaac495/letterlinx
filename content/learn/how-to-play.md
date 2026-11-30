@@ -15,7 +15,7 @@ Every LetterLinx game is played on a grid of 60 letter tiles: 6 across and 10 do
 
 The letters aren't completely random. Common letters like E, A, S and T turn up far more often than Q, Z or X, roughly in proportion to how often they appear in everyday English. That's why there's almost always a word hiding somewhere, even when the board looks like alphabet soup.
 
-![A Brain Booster board at the start of a round, with 60 letter tiles in 10 rows of 6](/learn/img/board.jpg "A fresh board. Somewhere in there: HEATED, HERD, SITE and dozens more.")
+![A Brain Booster board at the start of a round, with 60 letter tiles in 10 rows of 6](/learn/img/board.jpg "A fresh board at the start of a round. There are dozens of words in there.")
 
 ## Linking letters into words
 
