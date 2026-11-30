@@ -14,6 +14,9 @@ A one-minute word hunt for phones and desktops. Drag across neighbouring tiles t
     list and in `test/dictionary.test.js`; the words in `words.js` stay lowercase, sorted and separated by `|`.
 - `words-es.js` – Spanish dictionary (about 366,000 words, 2–10 letters, no accents, Ñ kept)
 - `api/` – Vercel functions: accounts, score history, leaderboard (Postgres)
+- `content/learn/` – the Learn section's guides and articles, one Markdown file each; `npm run learn` (build-learn.js)
+  turns them into `learn/` pages and adds them to the sitemap. Settings at the top of each file are explained in
+  build-learn.js. `tools/learn-shots/shots.js` retakes the screenshots in `learn/img/` from the local game.
 - `tools/demo-video/` – makes demo, tutorial and marketing videos (see its README); the videos are kept out of Git, on Google Drive
 - `dev-server.js` – runs the site and the API locally
 

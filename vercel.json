@@ -1,6 +1,16 @@
 {
   "redirects": [
     {
+      "source": "/learn",
+      "destination": "/learn/",
+      "permanent": true
+    },
+    {
+      "source": "/learn/:slug([a-z0-9-]+)",
+      "destination": "/learn/:slug/",
+      "permanent": true
+    },
+    {
       "source": "/es",
       "destination": "/es/",
       "permanent": true
