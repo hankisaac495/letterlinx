@@ -100,11 +100,12 @@ body { font-family: Nunito, sans-serif; color: #fff; background: radial-gradient
 window.set = (t) => { for (const el of els) { const a = Math.min(1, Math.max(0, (t - +el.dataset.in) / .5)), e = 1 - Math.pow(1 - a, 3);
   el.style.opacity = e; el.style.transform = "translateY(" + (1 - e) * 30 + "px)"; } }; window.set(0); })();
 </script></body></html>`;
-const logo = `<div class="logo a" data-in=".05"><span class="mark"><i>L</i><i>I</i><i>N</i><i>X</i></span>${esc(T.brand)}</div>`;
-const intro = (n) => card(`${logo}<div class="h1 a" data-in=".35">${esc(T.game)}</div><div class="h2 a" data-in=".6">${esc(T.high)}</div>
-  <div class="meta a" data-in=".85">${esc(T.num)} #${n} · ${esc(longDate(n))}</div><div class="cta a" data-in="1.4">${esc(T.watch)}</div>`);
-const outro = (n, score) => card(`${logo}<div class="big a" data-in=".2">${score}</div><div class="h2 a" data-in=".45">${esc(T.pts)} · ${esc(T.high)}</div>
-  <div class="meta a" data-in=".7">${esc(T.game)} #${n}</div><div class="h1 a" data-in="1.2" style="font-size:96px;margin-top:40px">${esc(T.beat)}</div>
+const logo = (still) => `<div class="logo${still ? "" : " a"}"${still ? "" : ' data-in=".05"'}><span class="mark"><i>L</i><i>I</i><i>N</i><i>X</i></span>${esc(T.brand)}</div>`;
+// the title card is still (no animation): it shows for 3 seconds, then fades into the game
+const intro = (n) => card(`${logo(true)}<div class="h1">${esc(T.game)}</div><div class="h2">${esc(T.high)}</div>
+  <div class="meta">${esc(T.num)} #${n} · ${esc(longDate(n))}</div><div class="cta">${esc(T.watch)}</div>`);
+const outro = (n, score) => card(`${logo(false)}<div class="h2 a" data-in=".2">${esc(T.high)}</div><div class="big a" data-in=".4">${score}</div>
+  <div class="meta a" data-in=".7">${esc(T.game)} #${n} · ${esc(longDate(n))}</div><div class="h1 a" data-in="1.2" style="font-size:96px;margin-top:40px">${esc(T.beat)}</div>
   <div class="cta a" data-in="1.6">${esc(T.cta)}</div>`);
 const ff = (a) => execFileSync("ffmpeg", ["-y", "-loglevel", "error", ...a]);
 async function renderCard(p, html, secs, file, tmp) {
@@ -180,7 +181,7 @@ async function film(b, n, steps, file, tmp) {
   const final = await film(b, n, steps, round, tmp);
   if (final !== w.score) console.log(`Warning: the replay scored ${final}, not ${w.score}.`);
   const p = await (await b.newContext({ viewport: { width: 1080, height: 1920 } })).newPage();
-  await renderCard(p, intro(n), 4, path.join(tmp, "intro.mp4"), tmp); await renderCard(p, outro(n, w.score), 4.5, path.join(tmp, "outro.mp4"), tmp);
+  await renderCard(p, intro(n), 3.4, path.join(tmp, "intro.mp4"), tmp); await renderCard(p, outro(n, w.score), 4.5, path.join(tmp, "outro.mp4"), tmp);
   await b.close();
   const d = (f) => +execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f]).toString();
   const a = d(path.join(tmp, "intro.mp4")), r = d(round);
