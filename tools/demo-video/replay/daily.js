@@ -102,7 +102,7 @@ window.set = (t) => { for (const el of els) { const a = Math.min(1, Math.max(0, 
 </script></body></html>`;
 const logo = (still) => `<div class="logo${still ? "" : " a"}"${still ? "" : ' data-in=".05"'}><span class="mark"><i>L</i><i>I</i><i>N</i><i>X</i></span>${esc(T.brand)}</div>`;
 // the title card is still (no animation): it shows for 3 seconds, then fades into the game
-const intro = (n) => card(`${logo(true)}<div class="h1">${esc(T.game)}</div><div class="h2">${esc(T.high)}</div>
+const intro = (n, score) => card(`${logo(true)}<div class="h1">${esc(T.game)}</div><div class="h2">${esc(T.high)}</div><div class="big" style="font-size:220px">${score}</div>
   <div class="meta">${esc(T.num)} #${n} · ${esc(longDate(n))}</div><div class="cta">${esc(T.watch)}</div>`);
 const outro = (n, score) => card(`${logo(false)}<div class="h2 a" data-in=".2">${esc(T.high)}</div><div class="big a" data-in=".4">${score}</div>
   <div class="meta a" data-in=".7">${esc(T.game)} #${n} · ${esc(longDate(n))}</div><div class="h1 a" data-in="1.2" style="font-size:96px;margin-top:40px">${esc(T.beat)}</div>
@@ -181,7 +181,7 @@ async function film(b, n, steps, file, tmp) {
   const final = await film(b, n, steps, round, tmp);
   if (final !== w.score) console.log(`Warning: the replay scored ${final}, not ${w.score}.`);
   const p = await (await b.newContext({ viewport: { width: 1080, height: 1920 } })).newPage();
-  await renderCard(p, intro(n), 3.4, path.join(tmp, "intro.mp4"), tmp); await renderCard(p, outro(n, w.score), 4.5, path.join(tmp, "outro.mp4"), tmp);
+  await renderCard(p, intro(n, w.score), 3.4, path.join(tmp, "intro.mp4"), tmp); await renderCard(p, outro(n, w.score), 4.5, path.join(tmp, "outro.mp4"), tmp);
   await b.close();
   const d = (f) => +execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f]).toString();
   const a = d(path.join(tmp, "intro.mp4")), r = d(round);
