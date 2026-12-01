@@ -45,5 +45,26 @@
       "promo/build.js",
       "--scenes=promo/scenes-es.json"
     ]
+  },
+  "promo-vertical": {
+    "about": "Marketing: the promo in 9:16 for Reels, Shorts and TikTok (same clips, voiceover and timings as promo).",
+    "size": "1080x1920 vertical, 30 fps, with sound",
+    "needs_game": false,
+    "outFirst": true,
+    "run": [
+      "promo/build.js",
+      "--format=9:16"
+    ]
+  },
+  "promo-es-vertical": {
+    "about": "Marketing: the Letra Linx (Spanish) promo in 9:16 for Reels, Shorts and TikTok.",
+    "size": "1080x1920 vertical, 30 fps, with sound",
+    "needs_game": false,
+    "outFirst": true,
+    "run": [
+      "promo/build.js",
+      "--scenes=promo/scenes-es.json",
+      "--format=9:16"
+    ]
   }
 }

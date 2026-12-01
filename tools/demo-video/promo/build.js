@@ -3,7 +3,10 @@
 // are on the left as captions, so the video also works muted. Title cards open "Meet LetterLinx", the literacy line
 // and the ending. Scenes cross-fade.
 //
-//   node promo/build.js <out.mp4> [--frames=10,30,45]   (--frames: still frames at those seconds instead, for a look)
+//   node promo/build.js <out.mp4> [--format=9:16] [--frames=10,30,45]   (--frames: also save still frames at those seconds)
+//
+// --format=9:16 makes the vertical version (1080x1920) for Reels, Shorts and TikTok: captions at the top, the phone
+// below them, and the top ~170 px and bottom ~250 px kept clear, where those apps put their buttons and captions.
 //
 // To re-time for a new voiceover: replace promo/voice.mp3, set each scene's from/to in scenes.json to the pause
 // before its line (ffmpeg -i voice.mp3 -af silencedetect=noise=-35dB:d=0.35 -f null - lists the pauses), rebuild.
@@ -14,8 +17,10 @@ const fs = require("fs"), os = require("os"), path = require("path"), { execFile
 const SCENES = (process.argv.find((a) => a.startsWith("--scenes=")) || "").split("=")[1];
 const HERE = __dirname, CFG = JSON.parse(fs.readFileSync(SCENES ? path.resolve(HERE, "..", SCENES) : path.join(HERE, "scenes.json"), "utf8"));
 const BRAND = CFG.brand || "LetterLinx", SUFFIX = CFG.clipSuffix || "", LAPTOP = CFG.laptop || "clips/laptop.png", PHONE_STILL = CFG.phone || "clips/phone.png";
-const FPS = 30, XF = 0.4, W = 1920, H = 1080;
-const PHONE = { x: 1206, y: 66, w: 532, h: 946, r: 44, bezel: 14 };          // the phone's screen, 9:16 like the clips
+const V = process.argv.includes("--format=9:16");                               // vertical
+const FPS = 30, XF = 0.4, W = V ? 1080 : 1920, H = V ? 1920 : 1080;
+// the phone's screen, 9:16 like the clips
+const PHONE = V ? { x: 259, y: 668, w: 562, h: 1000, r: 46, bezel: 14 } : { x: 1206, y: 66, w: 532, h: 946, r: 44, bezel: 14 };
 const font = (w) => "data:font/woff2;base64," + fs.readFileSync(require.resolve("@fontsource/nunito/files/nunito-latin-" + w + "-normal.woff2")).toString("base64");
 const img = (f) => "data:image/" + (f.endsWith(".svg") ? "svg+xml" : "png") + ";base64," + fs.readFileSync(f).toString("base64");
 const esc = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;");
@@ -44,6 +49,10 @@ body { font-family: Nunito, sans-serif; color: ${C.white}; position: relative; b
 .tiles b { display: grid; place-items: center; width: 132px; height: 132px; border-radius: 28px; background: ${C.tile}; color: ${C.ink}; font-weight: 900; font-size: 84px; box-shadow: 0 9px 0 ${C.edge}; }
 .tiles b.on { background: ${C.gold}; color: ${C.goldInk}; box-shadow: 0 9px 0 ${C.goldEdge}; }
 .center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 34px; text-align: center; }
+${V ? `/* vertical: captions centred above the phone */
+.copy { left: 70px; right: 70px; width: auto; top: 160px; bottom: auto; height: 470px; justify-content: flex-end; align-items: center; text-align: center; gap: 16px; }
+.eyebrow { font-size: 28px; } .headline { font-size: 84px; } .text { font-size: 40px; line-height: 1.3; } .text.big { font-size: 56px; } .fine { font-size: 25px; }
+.center { padding: 0 70px; gap: 40px; }` : ""}
 </style></head><body>${body}
 <script>
 // every element with data-in fades and rises in at that second (data-d: how far it rises; data-s: starting scale)
@@ -62,7 +71,14 @@ const overlay = (s) => page(`<div class="bezel"></div><div class="copy">
 
 // the title cards
 const cards = {
-  meet: (s) => page(`<div class="copy" style="width:820px">
+  meet: (s) => V ? page(`<div class="center" style="justify-content:flex-start;padding-top:300px;gap:34px">
+      <div class="a" data-in=".05" data-s=".85" style="display:flex;align-items:center;gap:26px">${mark(66)}<span class="headline" style="font-size:112px">${esc(BRAND)}</span></div>
+      <div class="a text" data-in=".45" style="font-size:46px">${esc(s.text)}</div></div>
+    <div class="a" data-in=".9" data-d="40" style="position:absolute;left:90px;top:960px;width:820px">
+      <div style="background:#0B1C22;border-radius:26px 26px 8px 8px;padding:16px 16px 22px"><img src="${img(path.join(HERE, LAPTOP))}" style="display:block;width:100%;border-radius:10px"></div>
+      <div style="height:22px;margin:0 -50px;background:#C9D6DB;border-radius:0 0 22px 22px"></div></div>
+    <div class="a" data-in="1.3" data-d="50" style="position:absolute;left:760px;top:1150px;width:250px;background:#0B1C22;border-radius:34px;padding:10px;box-shadow:0 24px 50px rgba(0,0,0,.35)">
+      <img src="${img(path.join(HERE, PHONE_STILL))}" style="display:block;width:100%;border-radius:26px"></div>`) : page(`<div class="copy" style="width:820px">
       <div class="a" data-in=".05" data-s=".85" style="display:flex;align-items:center;gap:26px">${mark(62)}<span class="headline" style="font-size:104px">${esc(BRAND)}</span></div>
       <div class="a text" data-in=".45">${esc(s.text)}</div></div>
     <div class="a" data-in=".9" data-d="40" style="position:absolute;left:1000px;top:250px;width:760px">
@@ -72,14 +88,14 @@ const cards = {
       <img src="${img(path.join(HERE, PHONE_STILL))}" style="display:block;width:100%;border-radius:26px"></div>`),
   literacy: (s) => page(`<div class="center">
       <div class="tiles">${(s.tiles || "PLAY").split("").map((l, i) => `<b class="a on" data-in="${.1 + i * .12}" data-s=".6" data-d="0">${l}</b>`).join("")}</div>
-      <div class="a text big" data-in=".8" style="max-width:1380px">${esc(s.text)}</div></div>`),
+      <div class="a text big" data-in=".8" style="max-width:${V ? 940 : 1380}px">${esc(s.text)}</div></div>`),
   // the ending: tagline, call to action, and Google's official "Get it on Google Play" badge (the file named by "badge", PNG or SVG)
   end: (s) => { const badge = s.badge && fs.existsSync(path.resolve(HERE, "..", s.badge)) ? path.resolve(HERE, "..", s.badge) : null;
     return page(`<div class="center" style="gap:34px">
       <div class="a" data-in=".1" data-s=".85" style="display:flex;align-items:center;gap:30px">${mark(78)}<span class="headline" style="font-size:136px">${esc(BRAND)}</span></div>
-      <div class="a text big" data-in=".55" style="color:${C.gold}">${esc(s.tagline)}</div>
-      <div class="a" data-in="3.2" style="font-weight:900;font-size:58px;background:${C.gold};color:${C.goldInk};padding:20px 46px;border-radius:26px;box-shadow:0 8px 0 ${C.goldEdge}">${esc(s.cta)}</div>
-      <div class="a" data-in="3.7" style="display:flex;align-items:center;gap:28px;font-weight:800;font-size:44px">${esc(s.sub)}${badge ? `<img src="${img(badge)}" style="height:96px">` : ""}</div></div>`); },
+      <div class="a text big" data-in=".55" style="color:${C.gold};max-width:${V ? 900 : 1700}px">${esc(s.tagline)}</div>
+      <div class="a" data-in="3.2" style="font-weight:900;font-size:${V ? 46 : 58}px;background:${C.gold};color:${C.goldInk};padding:20px ${V ? 34 : 46}px;border-radius:26px;box-shadow:0 8px 0 ${C.goldEdge}">${esc(s.cta)}</div>
+      <div class="a" data-in="3.7" style="display:flex;flex-direction:${V ? "column" : "row"};align-items:center;gap:${V ? 22 : 28}px;font-weight:800;font-size:44px">${esc(s.sub)}${badge ? `<img src="${img(badge)}" style="height:${V ? 110 : 96}px">` : ""}</div></div>`); },
 };
 
 const ff = (args) => execFileSync("ffmpeg", ["-y", "-loglevel", "error", ...args]);
