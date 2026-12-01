@@ -128,9 +128,10 @@ async function phoneFrame(p, round, file, tmp) {
   await p.screenshot({ path: path.join(tmp, "phone-bg.png") });
   await p.setContent(`<body style="margin:0;background:transparent"><div style="width:${w}px;height:${h}px;border-radius:${r}px;background:#fff"></div></body>`);
   await p.screenshot({ path: path.join(tmp, "phone-mask.png"), clip: { x: 0, y: 0, width: w, height: h }, omitBackground: true });
-  ff(["-loop", "1", "-i", path.join(tmp, "phone-bg.png"), "-i", round, "-loop", "1", "-i", path.join(tmp, "phone-mask.png"), "-filter_complex",
+  const len = String(+execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", round]).toString());
+  ff(["-loop", "1", "-t", len, "-i", path.join(tmp, "phone-bg.png"), "-i", round, "-loop", "1", "-t", len, "-i", path.join(tmp, "phone-mask.png"), "-filter_complex",
     `[1:v]scale=${w}:${h}:flags=lanczos,format=rgba[c];[2:v]format=rgba,alphaextract[m];[c][m]alphamerge[cm];[0:v][cm]overlay=${x}:${y}:shortest=1,fps=${FPS},format=yuv420p[v]`,
-    "-map", "[v]", "-c:v", "libx264", "-preset", "medium", "-crf", "17", file]);
+    "-map", "[v]", "-t", len, "-c:v", "libx264", "-preset", "medium", "-crf", "17", file]);
 }
 
 // --- filming the round ---
