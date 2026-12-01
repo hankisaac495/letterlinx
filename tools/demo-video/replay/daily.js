@@ -6,6 +6,7 @@
 //   node replay/daily.js [game] [--mode=es]     make the video for that game (default: the latest finished game)
 //
 // Options: --out=file.mp4   --force (make it even if it isn't a new high)   --allow (even if a word is flagged as unsuitable)
+//          --full (the round fills the screen instead of sitting in a phone on a gold background)
 //
 // Winning scores and words come from the live site (SITE_URL, default https://www.letterlinx.com). The round is
 // filmed against a local copy of the game (BASE_URL, default http://localhost:3000; any database), as a guest, so
@@ -114,6 +115,24 @@ async function renderCard(p, html, secs, file, tmp) {
   ff(["-framerate", String(FPS), "-i", path.join(dir, "%05d.png"), "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", file]);
 }
 
+// --- the round in a phone, with gold all round it, so apps that crop or cover the edges (YouTube Shorts) don't cut the game ---
+const PHONE = { w: 792, h: 1408, bezel: 18, r: 76 };                 // the screen, 9:16 like the recording, centred
+PHONE.x = (1080 - PHONE.w) / 2; PHONE.y = (1920 - PHONE.h) / 2;
+async function phoneFrame(p, round, file, tmp) {
+  const { w, h, x, y, bezel: z, r } = PHONE;
+  await p.setContent(`<body style="margin:0;width:1080px;height:1920px;background:radial-gradient(120% 90% at 50% 40%, #FFCB4F 0%, #FFBE2E 55%, #F0AA12 100%)">
+    <div style="position:absolute;left:${x - z}px;top:${y - z}px;width:${w + 2 * z}px;height:${h + 2 * z}px;border-radius:${r + z}px;background:#111;
+      box-shadow:0 0 0 4px #3a3a3a, 0 40px 80px rgba(80,50,0,.35)"></div>
+    ${[[250, 70], [350, 120], [500, 120]].map(([t, hh], i) => `<div style="position:absolute;${i ? "left" : "right"}:${x - z - 9}px;top:${y + t}px;width:9px;height:${hh}px;border-radius:4px;background:#222"></div>`).join("")}
+  </body>`);
+  await p.screenshot({ path: path.join(tmp, "phone-bg.png") });
+  await p.setContent(`<body style="margin:0;background:transparent"><div style="width:${w}px;height:${h}px;border-radius:${r}px;background:#fff"></div></body>`);
+  await p.screenshot({ path: path.join(tmp, "phone-mask.png"), clip: { x: 0, y: 0, width: w, height: h }, omitBackground: true });
+  ff(["-loop", "1", "-i", path.join(tmp, "phone-bg.png"), "-i", round, "-loop", "1", "-i", path.join(tmp, "phone-mask.png"), "-filter_complex",
+    `[1:v]scale=${w}:${h}:flags=lanczos,format=rgba[c];[2:v]format=rgba,alphaextract[m];[c][m]alphamerge[cm];[0:v][cm]overlay=${x}:${y}:shortest=1,fps=${FPS},format=yuv420p[v]`,
+    "-map", "[v]", "-c:v", "libx264", "-preset", "medium", "-crf", "17", file]);
+}
+
 // --- filming the round ---
 async function film(b, n, steps, file, tmp) {
   const ctx = await b.newContext({ viewport: { width: 432, height: 768 }, deviceScaleFactor: 2.5, timezoneId: "UTC" });
@@ -181,6 +200,7 @@ async function film(b, n, steps, file, tmp) {
   const final = await film(b, n, steps, round, tmp);
   if (final !== w.score) console.log(`Warning: the replay scored ${final}, not ${w.score}.`);
   const p = await (await b.newContext({ viewport: { width: 1080, height: 1920 } })).newPage();
+  if (!args.includes("--full")) { const framed = path.join(tmp, "round-phone.mp4"); await phoneFrame(p, round, framed, tmp); fs.renameSync(framed, round); }
   await renderCard(p, intro(n, w.score), 3.4, path.join(tmp, "intro.mp4"), tmp); await renderCard(p, outro(n, w.score), 4.5, path.join(tmp, "outro.mp4"), tmp);
   await b.close();
   const d = (f) => +execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f]).toString();
