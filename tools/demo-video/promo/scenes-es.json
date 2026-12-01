@@ -1,0 +1,27 @@
+{
+  "about": "Letra Linx: the Spanish version of the promo, timed to the Spanish voiceover (build with --scenes=promo/scenes-es.json). Same fields as scenes.json; clips are the -es recordings (clips.js --lang=es).",
+  "voice": "promo/voice-es.mp3",
+  "length": 77,
+  "brand": "Letra Linx",
+  "clipSuffix": "-es",
+  "laptop": "clips/laptop-es.png",
+  "phone": "clips/phone-es.png",
+  "scenes": [
+    { "id": "hook", "from": 0, "to": 5.85, "clip": "booster-fast", "clipFrom": 1.2, "speed": 1,
+      "text": "¿Y si tu juego de palabras diario hiciera algo más que pasar el rato?" },
+    { "id": "meet", "from": 5.85, "to": 15.6, "card": "meet",
+      "text": "Un juego de palabras gratis, divertido y que mantiene tu mente en forma, en cualquier dispositivo." },
+    { "id": "daily", "from": 15.6, "to": 29.5, "clip": "daily", "clipFrom": 0.4, "speed": 1,
+      "eyebrow": "Reto diario", "headline": "Linx Diario", "text": "Todos reciben las mismas letras y sesenta segundos. Une letras vecinas en cualquier dirección para encontrar todas las palabras que puedas, y vuelve a jugar para superar tu puntuación." },
+    { "id": "booster", "from": 29.5, "to": 36.6, "clip": "booster-prize", "clipFrom": 0.4, "speed": 1,
+      "eyebrow": "Práctica y premios", "headline": "Brain Booster", "text": "Un tablero nuevo en cada ronda, y la mejor puntuación de cada mes gana un premio.", "fine": "Reglas oficiales en letterlinx.com/prizes" },
+    { "id": "wordfinder", "from": 36.6, "to": 52.0, "clip": "wordfinder", "clipFrom": 0, "speed": 1,
+      "eyebrow": "Reto diario", "headline": "Linx WordFinder", "text": "Un reto nuevo cada día: un tema, como Países o Animales de granja, y seis palabras ocultas. ¿Atascado? Pide una pista. Luego comparte tu tiempo con tus amigos." },
+    { "id": "leaderboards", "from": 52.0, "to": 58.0, "clip": "leaderboard", "clipFrom": 1.6, "speed": 1.2,
+      "eyebrow": "Cuenta gratis", "headline": "Clasificaciones", "text": "Sigue tus estadísticas, compite y anima a tus amigos." },
+    { "id": "literacy", "from": 58.0, "to": 66.8, "card": "literacy", "tiles": "JUGAR",
+      "text": "Aprender a leer y escribir debería sentirse como un juego, con un toque de competencia amistosa." },
+    { "id": "end", "from": 66.8, "to": 77, "card": "end",
+      "tagline": "Une letras. Encuentra palabras. Mantén tu mente ágil.", "cta": "Juega en línea en LetterLinx.com/es", "sub": "¡o descarga la app hoy!", "badge": "promo/google-play-badge-es.png" }
+  ]
+}
