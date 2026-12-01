@@ -48,6 +48,19 @@ they come out of `video.js` (`countdown-2026-11-29-v1.mp4`), so the date and ver
    `ffmpeg -i promo/voice.mp3 -af silencedetect=noise=-35dB:d=0.35 -f null -`
 4. Build: `node video.js promo`. Captions, headlines and title cards are in `promo/build.js` and `scenes.json`.
 
+## New High Score replays (Linx Daily)
+
+When a day's winning Linx Daily score beats every earlier day's, `replay/daily.js` makes a vertical video of that round:
+an intro card (Linx Daily · New High Score · game number and date · Watch the game!), the winner's words played in the
+order they played them on that day's real board, the results, and a closing card.
+
+- `node replay/daily.js --list` lists every game's winning score and marks the new all-time highs.
+- `node replay/daily.js 115` makes the video for game #115 (`--mode=es` for Letra Linx, `--out=name.mp4`).
+- It won't make a video for a game that isn't a new all-time high (`--force` overrides), and it stops if the winner
+  played a word on the blocklist or a few others (`--allow` goes ahead).
+- Scores come from the live site; the round is filmed on the local game (`npm run dev`), as a guest, so nothing is saved.
+- The replay checks the board against its plan before every word, and warns if the final score differs from the real one.
+
 ## Adding a new kind of video
 
 Add an entry to `videos.json`: what it is, its size, whether it needs the game running, and the script to run.
