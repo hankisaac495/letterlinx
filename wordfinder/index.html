@@ -2430,12 +2430,14 @@ nav.locked button:not([aria-current="page"]) { opacity: .35; }
   $("prize").addEventListener("click", (e) => { if (e.target === $("prize")) closePrize(); });
   $("prize").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); closePrize(); } });
 
-  // Monthly Winners on the Brain Booster leaderboard: one per finished month, tap to see their words
+  // Monthly Winners on the Brain Booster leaderboard: one per finished month, tap to see their words.
+  // Fetched again for a new month (a game left open overnight on the 1st) and when the list is over 15 minutes old.
   let monthWinners = null;
   async function loadMonthWinners() {
-    const key = modeId;
-    if (!monthWinners || monthWinners.key !== key) {
-      try { const r = await call("/api/prize?winners=1&mode=" + encodeURIComponent(modeId), "GET"); if (r.ok) monthWinners = { key, list: r.data.winners || [], from: r.data.shownFrom }; } catch (e) {}
+    const key = modeId, month = easternMonth();
+    if (!monthWinners || monthWinners.key !== key || monthWinners.month !== month || Date.now() - monthWinners.at > 15 * 60e3) {
+      try { const r = await call("/api/prize?winners=1&mode=" + encodeURIComponent(modeId), "GET");
+        if (r.ok) monthWinners = { key, month, at: Date.now(), list: r.data.winners || [], from: r.data.shownFrom }; } catch (e) {}
     }
     renderMonthWinners();
   }
