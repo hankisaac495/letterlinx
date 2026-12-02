@@ -10,7 +10,7 @@ module.exports = L.route(async (req, res, p) => {
   if (!L.isAdmin(me)) return res.status(403).json({ error: "forbidden", reason: L.adminProblem(me) });
 
   if (req.method === "GET") {
-    const [totals, players, bests, month] = await Promise.all([
+    const [totals, players, bests, month, embeds] = await Promise.all([
       p.query(`select
           (select count(*) from players)::int as players,
           (select count(*) from players where email_verified)::int as confirmed,
@@ -30,12 +30,17 @@ module.exports = L.route(async (req, res, p) => {
                  from games g join players pl on pl.id = g.player_id
                 where g.played_at >= date_trunc('month', now() at time zone '${ZONE}') at time zone '${ZONE}'
                 order by g.mode, g.score desc, g.played_at asc`),
+      // embedded games on other websites, last 30 days, one row per site and partner ID
+      p.query(`select host, partner, sum(views)::int as views, sum(opens)::int as opens, sum(starts)::int as starts, sum(finishes)::int as finishes,
+                      string_agg(distinct game || '/' || lang, ', ') as games, max(day) as last_day
+                 from embed_stats where day > current_date - 30 group by host, partner order by sum(starts) desc, sum(opens) desc limit 200`),
     ]);
     const bestOf = {};
     for (const b of bests.rows) (bestOf[b.player_id] = bestOf[b.player_id] || {})[b.mode] = b.best;
     const person = (x) => ({ screenName: x.screen_name, first: x.first_name, last: x.last_name, email: x.email, confirmed: x.email_verified });
     return res.status(200).json({
       totals: totals.rows[0],
+      embeds: embeds.rows.map((x) => ({ host: x.host, partner: x.partner, views: x.views, opens: x.opens, starts: x.starts, finishes: x.finishes, games: x.games, last: x.last_day })),
       month: new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: ZONE }).format(new Date()),
       leaders: month.rows.map((x) => ({ mode: x.mode, modeName: (L.modes[x.mode] || {}).name || x.mode, score: x.score,
         words: Array.isArray(x.words) ? x.words.length : 0, at: new Date(x.played_at).getTime(), ...person(x) })),
