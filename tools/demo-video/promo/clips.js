@@ -186,7 +186,7 @@ Object.assign(CLIPS, {
   "guide-games": ["booster", async (h) => {
     await h.finger(true); await h.wait(3000);
     await h.press('nav button[data-go="games"]'); await h.wait(3000);
-    await h.press('#variantList button.variant:has(.vname:text-is("Linx Daily"))'); await h.wait(2600);
+    await h.press(`#variantList button.variant:has(.vname:text-is("${LANG === "es" ? "Linx Diario" : "Linx Daily"}"))`); await h.wait(2600);
   }, { date: GUIDE_DAY }],
   // the board: GO, then words in any direction
   "guide-play": ["daily", async (h) => {
@@ -216,7 +216,7 @@ Object.assign(CLIPS, {
   // a round's results, then Play Again
   "guide-again": ["daily", async (h) => {
     await h.finger(true); await h.press("#go"); await h.wait(600);
-    const played = await h.play(3, 70, (w) => w.length >= 5);
+    const played = await h.play(3, 70, (w) => w.length >= (LANG === "es" ? 4 : 5));
     await h.finger(false); await toResults(h); await h.wait(300); await h.finger(true);
     await h.mark(); await h.wait(2200);
     await h.press("#again"); await h.wait(2000);
@@ -234,7 +234,7 @@ Object.assign(CLIPS, {
   "guide-endings": ["daily", async (h) => {
     await h.finger(true); await h.wait(500);
     await h.press("#go"); await h.wait(700);
-    const played = await h.play(1, 150, (w) => /(ing|est|ed|er)$/.test(w) && fresh(5)(w));
+    const played = await h.play(1, 150, (w) => (LANG === "es" || /(ing|est|ed|er)$/.test(w)) && fresh(5)(w));
     await h.wait(700); await h.finger(false); await h.skip(47500); await h.wait(500); await h.finger(true);
     await h.mark();
     await h.play(5, 60, (w) => w.length <= 5, played);
@@ -254,7 +254,7 @@ Object.assign(CLIPS, {
   // the results screen's Share button
   "guide-share": ["daily", async (h) => {
     await h.finger(true); await h.press("#go"); await h.wait(600);
-    await h.play(2, 70, (w) => w.length >= 5);
+    await h.play(2, 70, (w) => w.length >= (LANG === "es" ? 4 : 5));
     await h.finger(false); await toResults(h); await h.wait(300); await h.finger(true);
     await h.mark(); await h.wait(1300);
     await h.press("#shareBtn"); await h.wait(2200);

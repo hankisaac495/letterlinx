@@ -76,5 +76,15 @@
       "promo/build.js",
       "--scenes=promo/scenes-guide-daily.json"
     ]
+  },
+  "guide-daily-es": {
+    "about": "Game guide in Spanish (Letra Linx): Linx Diario, with the Spanish voiceover (no English endings tip). Clips: node promo/clips.js guide-games guide-play guide-settings guide-number guide-again guide-long guide-endings guide-leaderboard guide-share --lang=es; voice: promo/voice-guide-daily-es.mp3; timings: promo/scenes-guide-daily-es.json.",
+    "size": "1920x1080 landscape, 30 fps, with sound",
+    "needs_game": false,
+    "outFirst": true,
+    "run": [
+      "promo/build.js",
+      "--scenes=promo/scenes-guide-daily-es.json"
+    ]
   }
 }
