@@ -13,12 +13,12 @@ function gtag(){dataLayer.push(arguments);}
 <!-- Google AdSense -->
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2508666501518811"
      crossorigin="anonymous"></script>
-<title>Add LetterLinx to your website | LetterLinx</title>
+<title>LetterLinx for publishers: add free word games to your website | LetterLinx</title>
 <meta name="description" content="Free word games for your website. Copy two lines of code to let your readers play Linx Daily, Brain Booster or Linx WordFinder in a pop-up, in English or Spanish.">
 <link rel="canonical" href="https://www.letterlinx.com/embed/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="LetterLinx">
-<meta property="og:title" content="Add LetterLinx to your website | LetterLinx">
+<meta property="og:title" content="LetterLinx for publishers: add free word games to your website | LetterLinx">
 <meta property="og:description" content="Free word games for your website. Copy two lines of code to let your readers play Linx Daily, Brain Booster or Linx WordFinder in a pop-up, in English or Spanish.">
 <meta property="og:url" content="https://www.letterlinx.com/embed/">
 <meta property="og:image" content="https://www.letterlinx.com/og-image.jpg">
@@ -46,6 +46,20 @@ try { var t = JSON.parse(localStorage.getItem("letterlinx.v1") || "{}").theme; i
 .code pre { margin: 0; padding: 50px 16px 16px; border-radius: 14px; background: #0B1C22; color: #D6ECEF; font-size: 13.5px; line-height: 1.55; white-space: pre-wrap; word-break: break-all; }
 .code button { position: absolute; top: 10px; right: 10px; font: inherit; font-weight: 900; font-size: 14px; border: 0; border-radius: 10px; padding: 8px 14px; background: #FFBE2E; color: #2B1E00; cursor: pointer; }
 .preview { padding: 22px; border-radius: 18px; border: 1.5px dashed var(--line, #C5D4DA); min-height: 120px; }
+.gate { padding: 20px 22px; border-radius: 18px; background: var(--card, #fff); border: 1.5px solid var(--line, #C5D4DA); margin: 14px 0 8px; }
+.gate p { margin: 0 0 14px; }
+.gatebtns { display: flex; flex-wrap: wrap; gap: 10px; }
+.gbtn { display: inline-block; font: inherit; font-weight: 900; font-size: 16px; border: 0; border-radius: 12px; padding: 12px 20px; cursor: pointer; text-decoration: none;
+  background: #0C6B7A; color: #fff; box-shadow: 0 3px 0 #07434D; }
+.gbtn.primary { background: #FFBE2E; color: #2B1E00; box-shadow: 0 3px 0 #99721C; }
+.gbtn.small { padding: 9px 14px; font-size: 14px; }
+.gbtn:disabled { opacity: .6; cursor: default; }
+.partnerrow { display: flex; gap: 8px; } .partnerrow input { flex: 1; }
+#partnerMsg.err { color: #B3261E; opacity: 1; } #partnerMsg.ok { color: #1E7B4C; opacity: 1; }
+.tablewrap { overflow-x: auto; }
+table.results { width: 100%; border-collapse: collapse; font-size: 15px; }
+table.results th, table.results td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line, #C5D4DA); white-space: nowrap; }
+table.results td.empty { white-space: normal; opacity: .75; }
 .preview .note { margin: 0 0 14px; font-size: 13px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; opacity: .7; }
 </style>
 </head>
@@ -71,10 +85,20 @@ try { var t = JSON.parse(localStorage.getItem("letterlinx.v1") || "{}").theme; i
   </nav>
 </header>
 <main class="wrap">
-<h1>Add LetterLinx to your website</h1>
-<p class="lead">Give your readers a free, one-minute word game they can play without leaving your page. Copy two lines of code, paste them where you want the game, and you&rsquo;re done.</p>
+<h1>LetterLinx for publishers</h1>
+<p class="lead">Give your readers a free, one-minute word game they can play without leaving your page. LetterLinx is made with Literacy Advocates to make reading and spelling practice feel like play, and it costs you and your readers nothing.</p>
+<p>Choose a game and how it should look below, copy the code, and paste it where you want the game to appear. That&rsquo;s it: the game opens in a pop-up over your page, and it always stays up to date.</p>
 
-<div class="maker">
+<h2>Get your embed code</h2>
+<div class="gate" id="gate">
+  <p id="gateText">Publisher tools are free. Create a LetterLinx account and tick <strong>&ldquo;I am a publisher&rdquo;</strong> to get your embed code and see how many of your readers play.</p>
+  <div class="gatebtns" id="gateBtns">
+    <a class="gbtn primary" href="/#publisher">Create a publisher account</a>
+    <a class="gbtn" href="/#publisher-login">Sign in</a>
+  </div>
+</div>
+
+<div class="maker" id="maker" hidden>
   <form class="opts" id="opts" onsubmit="return false">
     <label>Game
       <select id="o-game">
@@ -95,14 +119,21 @@ try { var t = JSON.parse(localStorage.getItem("letterlinx.v1") || "{}").theme; i
       <select id="o-theme"><option value="auto">Follow the player&rsquo;s device</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
     <label>Button text <span class="hint">Optional. Leave it empty for the standard text.</span>
       <input id="o-label" type="text" maxlength="40" placeholder="Play today&rsquo;s game"></label>
-    <label>Partner ID <span class="hint">Optional. If we&rsquo;ve given you one, it groups your plays in our reports.</span>
-      <input id="o-partner" type="text" maxlength="40" placeholder="yoursite" pattern="[A-Za-z0-9_-]*"></label>
+    <label>Your partner ID <span class="hint">Your plays are counted under this ID. You can change it; codes you&rsquo;ve already pasted keep the old one.</span>
+      <span class="partnerrow"><input id="o-partner" type="text" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="button" class="gbtn small" id="partnerSave" hidden>Save</button></span>
+      <span class="hint" id="partnerMsg" role="status"></span></label>
   </form>
   <div>
     <div class="code"><pre id="snippet"></pre><button type="button" id="copy">Copy</button></div>
     <div class="preview" style="margin-top:18px"><p class="note">Preview</p><div id="preview"></div></div>
   </div>
 </div>
+
+<section id="results" hidden>
+<h2>Your results &middot; last 30 days</h2>
+<p class="hint" id="resultsNote">Seen = the card was on screen. Opened = a reader opened the game. Rounds = games started.</p>
+<div class="tablewrap"><table class="results"><thead><tr><th>Website</th><th>Game</th><th>Seen</th><th>Opened</th><th>Rounds</th></tr></thead><tbody id="resultsBody"></tbody></table></div>
+</section>
 
 <h2>What your readers get</h2>
 <ul>
@@ -119,7 +150,7 @@ try { var t = JSON.parse(localStorage.getItem("letterlinx.v1") || "{}").theme; i
 <p>We count how often the card is seen, how often the game is opened, and how many rounds are played from each website, so we can share results with you. Visits that go on to LetterLinx.com from your page carry UTM codes (<code>utm_medium=embed</code>, with your partner ID or website as the source). We don&rsquo;t collect personal information about your readers. Our <a href="/privacy/">Privacy Policy</a> has the details.</p>
 
 <h2>Questions?</h2>
-<p>Want a partner ID, a custom setup, or help adding the game? <a href="/contact/">Get in touch</a>.</p>
+<p>Want a custom setup, or help adding the game? <a href="/contact/">Get in touch</a>.</p>
 </main>
 <footer>
   <div class="wrap">
@@ -130,6 +161,7 @@ try { var t = JSON.parse(localStorage.getItem("letterlinx.v1") || "{}").theme; i
       <a href="/contact/">Contact</a>
       <a href="/privacy/">Privacy Policy</a>
       <a href="/prizes/">Prizes</a>
+      <a href="/embed/" aria-current="page">Publishers</a>
     </nav>
     <p>&copy; 2026 LetterLinx</p>
   </div>
@@ -160,6 +192,58 @@ try { var acct = JSON.parse(localStorage.getItem("letterlinx.v1") || "{}").accou
     if (window.LetterLinxEmbed) window.LetterLinxEmbed.scan();
   }
   ids.forEach(function (k) { $("o-" + k).addEventListener("input", update); });
+
+  /* publishers only: the code maker and results show for a signed-in account with publisher access */
+  var saved = "";
+  function api(method, url, body) {
+    return fetch(url, { method: method, credentials: "same-origin", headers: body ? { "content-type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, status: r.status, data: d }; }); });
+  }
+  function publisher(acct) {
+    $("gate").hidden = true; $("maker").hidden = false;
+    saved = acct.partnerId; $("o-partner").value = saved; update(); loadResults();
+  }
+  function notYet(acct) {                                        // signed in, publisher access off
+    $("gateText").innerHTML = "You&rsquo;re signed in as <strong></strong>. Turn on publisher access to get your embed code: tell us the website you&rsquo;ll add LetterLinx to.";
+    $("gateText").querySelector("strong").textContent = acct.screenName;
+    $("gateBtns").innerHTML = '<input id="g-site" type="text" placeholder="yourwebsite.com" style="flex:1;min-width:200px;font:inherit;padding:10px 12px;border-radius:12px;border:1.5px solid var(--line,#C5D4DA)">' +
+      '<button class="gbtn primary" type="button" id="g-on">Turn on publisher access</button><span class="hint" id="g-msg" role="status" style="width:100%"></span>';
+    $("g-site").value = acct.publisherSite || "";
+    $("g-on").addEventListener("click", function () {
+      var b = this; b.disabled = true; $("g-msg").textContent = "";
+      api("PATCH", "/api/me", { first: acct.first || "", last: acct.last || "", email: acct.email, publisher: true, site: $("g-site").value.trim() }).then(function (r) {
+        b.disabled = false;
+        if (r.ok) publisher(r.data.account);
+        else $("g-msg").textContent = r.data.error === "bad_site" ? "Enter your website's address, like yourwebsite.com." : "Something went wrong. Try again.";
+      }, function () { b.disabled = false; $("g-msg").textContent = "Can't reach the server. Try again."; });
+    });
+  }
+  function loadResults() {
+    api("GET", "/api/stats?embed=mine").then(function (r) {
+      if (!r.ok) return;
+      $("results").hidden = false; var tb = $("resultsBody"); tb.textContent = "";
+      var names = { daily: "Linx Daily", booster: "Brain Booster", wordfinder: "Linx WordFinder", menu: "All games" };
+      if (!r.data.sites.length) { var tr = tb.insertRow(), td = tr.insertCell(); td.colSpan = 5; td.className = "empty"; td.textContent = "No plays yet. Once your code is on your website, results show here within a few minutes."; return; }
+      r.data.sites.forEach(function (x) { var tr = tb.insertRow();
+        [x.host, names[x.game] + (x.lang === "es" ? " (Spanish)" : ""), x.views, x.opens, x.starts].forEach(function (v) { tr.insertCell().textContent = v; }); });
+    });
+  }
+  $("o-partner").addEventListener("input", function () {
+    var v = $("o-partner").value.trim().toLowerCase();
+    $("partnerSave").hidden = !saved || v === saved; $("partnerMsg").textContent = ""; $("partnerMsg").className = "hint";
+  });
+  $("partnerSave").addEventListener("click", function () {
+    var b = this; b.disabled = true;
+    api("PATCH", "/api/me", { partnerId: $("o-partner").value.trim() }).then(function (r) {
+      b.disabled = false; var m = $("partnerMsg");
+      if (r.ok) { saved = r.data.account.partnerId; $("o-partner").value = saved; b.hidden = true; m.className = "hint ok"; m.textContent = "Saved. Copy your new code above."; update(); loadResults(); }
+      else { m.className = "hint err"; m.textContent = r.data.error === "partner_taken" ? "That partner ID is taken. Try another." : "Use at least 3 letters or numbers."; }
+    });
+  });
+  api("GET", "/api/me").then(function (r) {
+    if (!r.ok || !r.data.account) return;                        // signed out: the sign-up box stays
+    if (r.data.account.publisher) publisher(r.data.account); else notYet(r.data.account);
+  }, function () {});
   $("copy").addEventListener("click", function () {
     var b = this, done = function () { b.textContent = "Copied"; setTimeout(function () { b.textContent = "Copy"; }, 2000); };
     if (navigator.clipboard) navigator.clipboard.writeText($("snippet").textContent).then(done, function () {}); else done();

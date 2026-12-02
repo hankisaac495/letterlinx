@@ -131,6 +131,7 @@ h2 { font-family: var(--display); font-size: 1.3rem; font-weight: 800; text-wrap
 /* Buttons */
 .btn { border: 0; border-radius: 14px; padding: 14px 20px; font-weight: 600; font-size: 1rem;
   background: var(--surface-2); color: var(--ink); }
+a.btn { display: block; text-align: center; text-decoration: none; }
 .btn.primary { background: var(--accent); color: var(--accent-ink); box-shadow: 0 3px 0 color-mix(in srgb, var(--accent) 60%, #000); }
 .btn.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 color-mix(in srgb, var(--accent) 60%, #000); }
 .btn.danger { background: transparent; color: var(--bad); box-shadow: inset 0 0 0 2px var(--bad); }
@@ -860,11 +861,14 @@ nav.locked button:not([aria-current="page"]) { opacity: .35; }
           <label><span data-t="f.zip">ZIP code</span><input type="text" id="fZip" maxlength="10" inputmode="numeric" autocomplete="postal-code"></label>
         </div>
       </fieldset>
+      <label class="check" id="pubRow"><input type="checkbox" id="fPub"><span data-t="f.pub">I am a publisher: I'd like to add LetterLinx to my website</span></label>
+      <label id="siteRow" hidden><span data-t="f.site">Your website</span><input type="text" id="fSite" maxlength="200" inputmode="url" autocomplete="url" autocapitalize="off" spellcheck="false" placeholder="yourwebsite.com"></label>
       <label class="check" id="optRow"><input type="checkbox" id="fOptIn"><span data-t="f.optIn">Email me my weekly stats and occasional special offers. You can unsubscribe any time.</span></label>
       <div class="msg" id="acctMsg" role="status"></div>
       <button class="btn primary" type="submit" id="acctSave">Create account</button>
       <button class="linkbtn" id="forgotBtn" type="button" data-t="acct.forgot" hidden>Forgot password?</button>
     </form>
+    <a class="btn" id="pubTools" href="/embed/" hidden data-t="acct.pubTools">Publisher tools: get your embed code</a>
     <button class="btn" id="adminOpen" type="button" hidden>Admin dashboard</button>
     <button class="btn" id="signOut" type="button" data-t="acct.signout" hidden>Sign out</button>
     <button class="btn danger" id="delBtn" type="button" data-t="acct.delete" hidden>Delete account</button>
@@ -1095,7 +1099,7 @@ nav.locked button:not([aria-current="page"]) { opacity: .35; }
   /* ---------- game version ---------- */
   /* interface text follows the word language */
   // The build number shown on the Settings screen. Raise it by one (001.001 → 001.002) with every release to main.
-  const BUILD = "001.006";
+  const BUILD = "001.007";
   const t = (key, vars) => {
     let str = (window.LLX_I18N[mode.lang] || {})[key] ?? window.LLX_I18N.en[key] ?? key;
     for (const k in vars || {}) str = str.split("{" + k + "}").join(vars[k]);
@@ -2633,6 +2637,7 @@ nav.locked button:not([aria-current="page"]) { opacity: .35; }
 
   /* ---------- account ---------- */
   let acctView = "register"; // while signed out: "register" | "login" | "forgot" | "reset"
+  const pubWanted = /^#publisher(-login)?$/.test(location.hash);   // arrived from the Publishers page to sign up or sign in
   const msg = (text, cls) => { const m = $("acctMsg"); m.textContent = text; m.className = "msg " + (cls || ""); };
   const fail = (r, where) => (where || msg)(r ? (window.LLX_I18N.en["err." + r.data?.error] ? t("err." + r.data.error) : t("err.generic")) : t("err.network"), "err");
   const vmsg = (text, cls) => { const m = $("verifyMsg"); m.textContent = text; m.className = "msg " + (cls || ""); };
@@ -2645,6 +2650,10 @@ nav.locked button:not([aria-current="page"]) { opacity: .35; }
     $("nameRow").hidden = !!v && v !== "register"; $("screenRow").hidden = !!v && v !== "register";
     $("passRow").hidden = !!a || v === "forgot";
     $("optRow").hidden = !a && v !== "register"; $("addrRow").hidden = !a && v !== "register";
+    $("pubRow").hidden = !a && v !== "register";
+    if (a) { $("fPub").checked = !!a.publisher; $("fSite").value = a.publisherSite || ""; } else if (pubWanted) $("fPub").checked = true;
+    $("siteRow").hidden = $("pubRow").hidden || !$("fPub").checked;
+    $("pubTools").hidden = !(a && a.publisher);
     if (a || v === "register") { const ad = (a && a.address) || {}; if (a || !$("fStreet").value) { $("fStreet").value = ad.street || ""; $("fLine2").value = ad.line2 || ""; $("fCity").value = ad.city || ""; $("fState").value = ad.state || ""; $("fZip").value = ad.zip || ""; } } if (a) $("fOptIn").checked = !!a.emailOptIn; $("codeRow").hidden = v !== "reset";
     $("passLabel").textContent = v === "reset" ? t("f.newpass") : t("f.pass");
     $("fPass").autocomplete = v === "login" ? "current-password" : "new-password";
@@ -2659,6 +2668,7 @@ nav.locked button:not([aria-current="page"]) { opacity: .35; }
     $("adminOpen").hidden = !(a && a.admin);
     $("signOut").hidden = !a; $("delBtn").hidden = !a; $("delConfirm").hidden = true; msg("");
   }
+  $("fPub").addEventListener("change", () => { $("siteRow").hidden = !$("fPub").checked; if ($("fPub").checked) $("fSite").focus(); });
   $("acctSeg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; acctView = b.dataset.v; renderAccount(); });
   $("forgotBtn").addEventListener("click", () => { acctView = "forgot"; renderAccount(); });
   $("acctForm").addEventListener("submit", async (e) => {
@@ -2669,8 +2679,10 @@ nav.locked button:not([aria-current="page"]) { opacity: .35; }
     const address = { street: $("fStreet").value.trim(), line2: $("fLine2").value.trim(), city: $("fCity").value.trim(), state: $("fState").value, zip: $("fZip").value.trim() };
     if ((v === "save" || v === "register") && (address.street || address.line2 || address.city || address.zip) &&
         (!address.street || !address.city || !address.state || !/^\d{5}(-?\d{4})?$/.test(address.zip))) return msg(t("err.bad_address"), "err");
+    const publisher = $("fPub").checked, site = $("fSite").value.trim();
+    if ((v === "save" || v === "register") && publisher && !/^(https?:\/\/)?[^\s\/.]+(\.[^\s\/.]+)+/i.test(site)) { $("fSite").focus(); return msg(t("err.bad_site"), "err"); }
     let url = "/api/auth", method = "POST", body;
-    if (v === "save") { url = "/api/me"; method = "PATCH"; body = { first, last, email, lang: mode.lang, optIn: $("fOptIn").checked, address }; }
+    if (v === "save") { url = "/api/me"; method = "PATCH"; body = { first, last, email, lang: mode.lang, optIn: $("fOptIn").checked, address, publisher, site }; }
     else if (v === "login") { if (!password) return msg(t("msg.enterPassword"), "err"); body = { action: "login", email, password, games: localGames(), lang: mode.lang }; }
     else if (v === "forgot") body = { action: "forgot", email, lang: mode.lang };
     else if (v === "reset") {
@@ -2680,7 +2692,7 @@ nav.locked button:not([aria-current="page"]) { opacity: .35; }
     } else {
       if (!/^[A-Za-z0-9_.-]{3,16}$/.test(screenName)) return msg(t("err.bad_name"), "err");
       if (password.length < 8) return msg(t("err.bad_password"), "err");
-      body = { action: "register", first, last, email, screenName, password, games: localGames(), lang: mode.lang, optIn: $("fOptIn").checked, address };
+      body = { action: "register", first, last, email, screenName, password, games: localGames(), lang: mode.lang, optIn: $("fOptIn").checked, address, publisher, site };
     }
     $("acctSave").disabled = true; msg(t("msg.working"));
     try {
@@ -2689,7 +2701,8 @@ nav.locked button:not([aria-current="page"]) { opacity: .35; }
       online = true;
       if (v === "forgot") { acctView = "reset"; $("fReset").value = ""; renderAccount(); return msg(t("msg.forgotSent"), "ok"); }
       adopt(r.data); loadPlayers();
-      if (v === "register") track("sign_up", { method: "email" }); else if (v === "login") track("login", { method: "email" });
+      if (v === "register") track("sign_up", { method: "email", publisher }); else if (v === "login") track("login", { method: "email" });
+      if (pubWanted && (v === "register" || v === "login")) { location.href = "/embed/"; return; }   // came from the Publishers page
       if (r.data.emailSent === false) msg(t("msg.savedNoMail"), "err");
       else msg(t({ save: "msg.saved", login: "msg.signedIn", reset: "msg.resetDone", register: "msg.created" }[v]), "ok");
       if (v === "login") notice(t("back.title", { name: S.account.first || S.account.screenName }), "", true);
@@ -2788,8 +2801,10 @@ nav.locked button:not([aria-current="page"]) { opacity: .35; }
       name.appendChild(el("span", "tag" + (p.confirmed ? " ok" : ""), p.confirmed ? "confirmed" : "unconfirmed"));
       if (p.admin) name.appendChild(el("span", "tag admin", "admin"));
       if (p.optIn) name.appendChild(el("span", "tag ok", "emails"));
+      if (p.publisher) name.appendChild(el("span", "tag ok", "publisher"));
       li.appendChild(name);
       li.appendChild(el("div", "line", [fullName(p), p.email].filter(Boolean).join(" · ")));
+      if (p.publisher) li.appendChild(el("div", "line", "Publisher · " + p.site + " · partner ID " + p.partnerId));
       li.appendChild(el("div", "line", "Joined " + day(p.joined) + " · " + p.rounds + (p.rounds === 1 ? " round" : " rounds") + " · last played " + day(p.lastPlayed)));
       li.appendChild(el("div", "line", "Best: " + d.modes.map((m) => m.name + " " + (p.best[m.id] || 0)).join(" · ")));
       const acts = el("div", "acts");
@@ -2992,6 +3007,10 @@ nav.locked button:not([aria-current="page"]) { opacity: .35; }
   if (variant === "wordfinder") wfEnter();                    // straight into the day's puzzle, resumed if it was started
   if (!S.tourSeen) openTour();
   if (EMBED && EMBED.game === "menu") show("games");
+  if (!EMBED && /^#publisher(-login)?$/.test(location.hash)) {
+    if (location.hash === "#publisher-login") acctView = "login";
+    history.replaceState(null, "", location.pathname + location.search); $("tour").hidden = true; show("account");
+  }
   if (!EMBED && location.hash === "#account") { history.replaceState(null, "", location.pathname + location.search); $("tour").hidden = true; show("account"); }
   useDict();
   initCloud();

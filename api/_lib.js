@@ -159,6 +159,11 @@ create table if not exists embed_stats (
   finishes integer not null default 0,
   primary key (day, partner, host, game, lang)
 );
+-- publishers: accounts that may embed the games on their website (the Publishers page, /embed/). partner_id tags their plays.
+alter table players add column if not exists publisher boolean not null default false;
+alter table players add column if not exists publisher_site text;
+alter table players add column if not exists partner_id text;
+create unique index if not exists players_partner_key on players (partner_id) where partner_id is not null;
 alter table wf_plays add column if not exists outcome text;            -- null while playing; solved, surrender or timeout once over
 alter table wf_plays add column if not exists last_hint_at timestamptz;
 update wf_plays set outcome = 'solved' where finished_at is not null and outcome is null;
@@ -339,9 +344,32 @@ async function profile(p, player) {
   return {
     boost,
     account: { first: player.first_name, last: player.last_name, email: player.email, screenName: player.screen_name,
-      verified: player.email_verified || !MAIL_ON, admin: isAdmin(player), address: player.address || null, emailOptIn: !!player.email_opt_in, reactionsOn: player.reactions_on !== false },
+      verified: player.email_verified || !MAIL_ON, admin: isAdmin(player), address: player.address || null, emailOptIn: !!player.email_opt_in, reactionsOn: player.reactions_on !== false,
+      publisher: !!player.publisher, publisherSite: player.publisher_site || "", partnerId: player.partner_id || "" },
     tops,
   };
+}
+
+/* Publishers. The website is checked loosely (a domain, with or without https://); the partner ID tags the plays from
+   their embeds and defaults to their screen name (letters, numbers, - and _). */
+function readSite(v) {
+  const s = clean(v, 200).replace(/\s+/g, "");
+  if (!s) return { error: "bad_site" };
+  const url = /^https?:\/\//i.test(s) ? s : "https://" + s;
+  try { const u = new URL(url); if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(u.hostname)) return { error: "bad_site" }; return { site: u.href.replace(/\/$/, "") }; }
+  catch (e) { return { error: "bad_site" }; }
+}
+const partnerSlug = (v) => String(v || "").toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+// turns publisher access on (with their website); a partner ID is given the first time, from the screen name
+async function makePublisher(p, player, site) {
+  let r = await p.query("update players set publisher = true, publisher_site = $2 where id = $1 returning *", [player.id, site]);
+  if (r.rows[0].partner_id) return r.rows[0];
+  const base = partnerSlug(player.screen_name) || "publisher";
+  for (let n = 0; n < 50; n++) {
+    try { r = await p.query("update players set partner_id = $2 where id = $1 returning *", [player.id, n ? base.slice(0, 36) + "-" + (n + 1) : base]); return r.rows[0]; }
+    catch (e) { if (e.code !== "23505") throw e; }
+  }
+  return r.rows[0];
 }
 
 /* Save finished rounds. The score is recomputed here from the words, never taken from the browser. */
@@ -382,4 +410,4 @@ function readAddress(a) {
 }
 const addressText = (a) => a ? [a.street, a.line2, a.city + ", " + a.state + " " + a.zip].filter(Boolean).join("\n") : "";
 
-module.exports = { route, body, sha, token, hashPassword, checkPassword, startSession, endSession, currentPlayer, profile, saveGames, EMAIL, clean, readAddress, addressText, STATES, modes, gameNumberUTC, MAIL_ON, sendMail, sendBatch, langOf, sendCode, useCode, notifySignup, isAdmin, isAdminEmail, adminProblem };
+module.exports = { readSite, partnerSlug, makePublisher, route, body, sha, token, hashPassword, checkPassword, startSession, endSession, currentPlayer, profile, saveGames, EMAIL, clean, readAddress, addressText, STATES, modes, gameNumberUTC, MAIL_ON, sendMail, sendBatch, langOf, sendCode, useCode, notifySignup, isAdmin, isAdminEmail, adminProblem };
