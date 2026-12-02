@@ -159,6 +159,7 @@ ${body}
       <a href="/contact/">Contact</a>
       <a href="/privacy/">Privacy Policy</a>
       <a href="/prizes/">Prizes</a>
+      <a href="/embed/">Publishers</a>
     </nav>
     <p>&copy; 2026 LetterLinx</p>
   </div>
