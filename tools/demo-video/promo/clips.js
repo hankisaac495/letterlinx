@@ -12,7 +12,7 @@ const W = require("wordlist-english");
 const BASE = process.env.BASE_URL || "http://localhost:3201", OUT = path.join(__dirname, "clips");
 const SAMPLES = require("../../../api/_wf_samples.js");
 const BLOCK = require("../../../wordfinder-blocklist.js").en.map((w) => w.toLowerCase());
-const SKIP = new Set(["heroin", "drug", "drugs", "kill", "kills", "dead", "die", "died", "dies", "damn", "hell", "sexy", "gun", "guns", "beer", "wine", "pantie"]);
+const SKIP = new Set(["heroin", "drug", "drugs", "kill", "kills", "dead", "die", "died", "dies", "damn", "hell", "sexy", "gun", "guns", "beer", "wine", "pantie", "death", "blood", "bloody"]);
 const LANG = (process.argv.find((a) => a.startsWith("--lang=")) || "--lang=en").split("=")[1];      // en, or es for Letra Linx
 const COMMON_EN = [...W["english/10"], ...W["english/20"]].filter((x) => /^[a-z]{4,7}$/.test(x) && !SKIP.has(x) && !BLOCK.some((b) => b.length >= 3 ? x.includes(b) : x === b));
 // everyday Spanish words (no accents, as the game uses; Ñ kept); only those in the game's dictionary get played
@@ -61,7 +61,10 @@ async function film(b, name, variant, script, opts = {}) {
   const ctx = await b.newContext({ viewport: { width: 432, height: 768 }, deviceScaleFactor: 2.5, colorScheme: opts.theme || "light" });
   await ctx.addInitScript((s) => localStorage.setItem("letterlinx.v1", JSON.stringify(s)), { tourSeen: true, variant, audio: false, theme: opts.theme || "light", ...(LANG === "es" ? { mode: "es" } : {}) });
   await ctx.addInitScript(FINGER);
+  if (opts.copyShare) { await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: BASE });
+    await ctx.addInitScript(() => { Object.defineProperty(Navigator.prototype, "share", { value: undefined, configurable: true }); }); }
   const page = await ctx.newPage();
+  if (opts.date) await page.clock.install({ time: new Date(opts.date) });   // the game's day (and so its number and letters) follows the device's date
   if (opts.signIn) {
     await page.goto(BASE + PRE + "/");
     await page.evaluate((a) => fetch("/api/auth", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "login", ...a }) }), opts.signIn);
@@ -82,12 +85,22 @@ async function film(b, name, variant, script, opts = {}) {
       await h.glide(pts[0][0], pts[0][1], 260); await page.mouse.down(); await page.waitForTimeout(60);
       for (const q of pts.slice(1)) await h.glide(q[0], q[1], per); await page.waitForTimeout(70); await page.mouse.up(); },
     words: (busy = []) => page.evaluate(finder, [COMMON, busy, DICT_GLOBAL]),
+    // tap the first visible element matching a selector
+    press: async (sel) => { const el = await page.waitForSelector(sel, { state: "visible" }); const r = await el.boundingBox(); await h.tap(r.x + r.width / 2, r.y + r.height / 2); },
+    // play up to n words, longest first (only those passing ok), at the given pace
+    play: async (n, per = 110, ok = () => true, played = []) => {
+      for (let k = 0; k < n; k++) { const w = (await h.words()).filter((x) => !played.includes(x.w) && ok(x.w)).sort((a, b) => b.w.length - a.w.length)[0];
+        if (!w) break; played.push(w.w); await h.trace(w.p, per); await h.wait(560); }
+      return played; },
+    // move the clock forward (ms), as if that much of the round had passed
+    skip: (ms) => page.clock.fastForward(ms),
   };
   // record: screencast frames with their timestamps
   const frames = [], cdp = await ctx.newCDPSession(page);
   cdp.on("Page.screencastFrame", async (f) => { frames.push({ t: f.metadata.timestamp, data: f.data }); try { await cdp.send("Page.screencastFrameAck", { sessionId: f.sessionId }); } catch (e) {} });
   await cdp.send("Page.startScreencast", { format: "jpeg", quality: 92, maxWidth: 1080, maxHeight: 1920, everyNthFrame: 1 });
   await page.waitForTimeout(300);
+  let markT = null; h.mark = async () => { markT = Date.now() / 1000; };    // notes where the useful part of a clip starts
   const note = await script(h);
   const stopAt = Date.now() / 1000; await page.waitForTimeout(100);
   await cdp.send("Page.stopScreencast"); await ctx.close();
@@ -102,7 +115,7 @@ async function film(b, name, variant, script, opts = {}) {
   execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", path.join(dir, "list.txt"),
     "-vf", "fps=30,scale=1080:1920:flags=lanczos,format=yuv420p", "-c:v", "libx264", "-preset", "medium", "-crf", "16", out]);
   fs.rmSync(dir, { recursive: true, force: true });
-  console.log(`${name}: ${(stopAt - frames[0].t).toFixed(1)}s ${note || ""}`);
+  console.log(`${name}: ${(stopAt - frames[0].t).toFixed(1)}s${markT ? ` (mark at ${(markT - frames[0].t).toFixed(2)}s)` : ""} ${note || ""}`);
 }
 
 // the clips, in the order the video uses them
@@ -162,6 +175,91 @@ const CLIPS = {
     await h.tap(g.x + g.width / 2, g.y + g.height / 2); await h.wait(1700);
   }, { signIn: { email: "wordnerd@demo.test", password: "demo-password-1" } }],
 };
+
+// --- clips for the "Linx Daily" guide video (promo/scenes-guide-daily.json) ---
+// Filmed on Nov 30, 2026 (game #115): the demo database has that day's leaderboard and the day before's winners.
+const GUIDE_DAY = "2026-11-30T15:00:00Z", WORDNERD = { email: "wordnerd@demo.test", password: "demo-password-1" };
+const SEEN = ["clothed", "renamed", "deleted"], fresh = (min) => (w) => w.length >= min && !SEEN.includes(w);
+const toResults = async (h) => { await h.skip(61000); await h.page.waitForSelector("#again", { state: "visible", timeout: 15000 }); };
+Object.assign(CLIPS, {
+  // the Games tab: tap Games, the three cards, choose Linx Daily
+  "guide-games": ["booster", async (h) => {
+    await h.finger(true); await h.wait(3000);
+    await h.press('nav button[data-go="games"]'); await h.wait(3000);
+    await h.press('#variantList button.variant:has(.vname:text-is("Linx Daily"))'); await h.wait(2600);
+  }, { date: GUIDE_DAY }],
+  // the board: GO, then words in any direction
+  "guide-play": ["daily", async (h) => {
+    await h.finger(true); await h.wait(900);
+    await h.press("#go"); await h.wait(900);
+    return (await h.play(4, 120, fresh(4))).join(", ");
+  }, { date: GUIDE_DAY }],
+  // Settings: theme light/dark, the languages, audio on/off, then back to Play
+  "guide-settings": ["daily", async (h) => {
+    await h.finger(true); await h.wait(2600);
+    await h.press('nav button[data-go="settings"]'); await h.wait(1300);
+    await h.press('#themeSeg button[data-v="dark"]'); await h.wait(1300);
+    await h.press('#themeSeg button[data-v="light"]'); await h.wait(500);
+    const langs = await h.page.$$("#s-settings .langSeg button");
+    for (const b of langs) { const r = await b.boundingBox(); await h.glide(r.x + r.width / 2, r.y + r.height / 2, 450); await h.wait(450); }
+    await h.press('#audioSeg button[data-v="on"]'); await h.wait(700);
+    await h.press('#audioSeg button[data-v="off"]'); await h.wait(900);
+    await h.press('nav button[data-go="game"]'); await h.wait(1800);
+  }, { date: GUIDE_DAY }],
+  // the day's numbered game, GO, and new letters dropping into the gaps
+  "guide-number": ["daily", async (h) => {
+    await h.finger(true); await h.wait(500);
+    const [x, y] = await h.at("#goTitle"); await h.glide(x, y + 30, 600); await h.wait(1700);
+    await h.press("#go"); await h.wait(800);
+    return (await h.play(3, 130, (w) => fresh(4)(w) && w.length <= 5)).join(", ");
+  }, { date: GUIDE_DAY }],
+  // a round's results, then Play Again
+  "guide-again": ["daily", async (h) => {
+    await h.finger(true); await h.press("#go"); await h.wait(600);
+    const played = await h.play(3, 70, (w) => w.length >= 5);
+    await h.finger(false); await toResults(h); await h.wait(300); await h.finger(true);
+    await h.mark(); await h.wait(2200);
+    await h.press("#again"); await h.wait(2000);
+    return played.join(", ");
+  }, { date: GUIDE_DAY, signIn: WORDNERD }],
+  // open with the longest word on the board
+  "guide-long": ["daily", async (h) => {
+    await h.finger(true); await h.wait(700);
+    await h.press("#go"); await h.wait(1300);
+    const w = (await h.words()).sort((a, b) => b.w.length - a.w.length)[0];
+    await h.trace(w.p, 230); await h.wait(1400);
+    return w.w;
+  }, { date: GUIDE_DAY }],
+  // a word with a scoring ending, then the red clock and quick short words
+  "guide-endings": ["daily", async (h) => {
+    await h.finger(true); await h.wait(500);
+    await h.press("#go"); await h.wait(700);
+    const played = await h.play(1, 150, (w) => /(ing|est|ed|er)$/.test(w) && fresh(5)(w));
+    await h.wait(700); await h.finger(false); await h.skip(47500); await h.wait(500); await h.finger(true);
+    await h.mark();
+    await h.play(5, 60, (w) => w.length <= 5, played);
+    return played.join(", ");
+  }, { date: GUIDE_DAY }],
+  // Leaderboard > Daily: today's top 10, then Yesterday's Winners and a winner's words
+  "guide-leaderboard": ["daily", async (h) => {
+    await h.finger(true); await h.wait(400);
+    await h.press('nav button[data-go="leaderboard"]'); await h.wait(1500);
+    await h.page.waitForSelector("#lbWins button.winbtn", { state: "attached" });
+    await h.glide(300, 420, 400); await h.wait(200);
+    for (let k = 0; k < 60; k++) { const done = await h.page.evaluate(() => document.getElementById("lbWinBox").getBoundingClientRect().top < 200);
+      if (done) break; await h.page.mouse.wheel(0, 40); await h.wait(35); }
+    await h.wait(700);
+    await h.press("#lbWins button.winbtn"); await h.wait(2400);
+  }, { date: GUIDE_DAY, signIn: WORDNERD }],
+  // the results screen's Share button
+  "guide-share": ["daily", async (h) => {
+    await h.finger(true); await h.press("#go"); await h.wait(600);
+    await h.play(2, 70, (w) => w.length >= 5);
+    await h.finger(false); await toResults(h); await h.wait(300); await h.finger(true);
+    await h.mark(); await h.wait(1300);
+    await h.press("#shareBtn"); await h.wait(2200);
+  }, { date: GUIDE_DAY, signIn: WORDNERD, copyShare: true }],
+});
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
