@@ -66,5 +66,15 @@
       "--scenes=promo/scenes-es.json",
       "--format=9:16"
     ]
+  },
+  "guide-daily": {
+    "about": "Game guide: Linx Daily in detail (Games tab, Settings, the numbered game, replays, tips, leaderboards, sharing), with the voiceover. Clips: node promo/clips.js guide-games guide-play guide-settings guide-number guide-again guide-long guide-endings guide-leaderboard guide-share (demo-player database); voice: promo/voice-guide-daily.mp3; timings: promo/scenes-guide-daily.json.",
+    "size": "1920x1080 landscape, 30 fps, with sound",
+    "needs_game": false,
+    "outFirst": true,
+    "run": [
+      "promo/build.js",
+      "--scenes=promo/scenes-guide-daily.json"
+    ]
   }
 }

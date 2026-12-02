@@ -14,3 +14,4 @@ android/local.properties
 tools/demo-video/promo/clips/
 tools/demo-video/promo/voice.mp3
 tools/demo-video/promo/voice-es.mp3
+tools/demo-video/promo/voice-*.mp3

@@ -1,0 +1,117 @@
+{
+  "about": "Linx Daily guide video (16:9), timed to promo/voice-guide-daily.mp3. Clips are the guide-* clips from clips.js. from/to are seconds in the voiceover; a scene starts in the pause before its line.",
+  "voice": "promo/voice-guide-daily.mp3",
+  "length": 77.6,
+  "scenes": [
+    {
+      "id": "games",
+      "from": 0,
+      "to": 8.9,
+      "clip": "guide-games",
+      "clipFrom": 0,
+      "speed": 1,
+      "eyebrow": "Choose a game",
+      "headline": "Games",
+      "text": "LetterLinx has three free word games. To choose one, tap Games in the bottom toolbar. Today, let's look at Linx Daily."
+    },
+    {
+      "id": "daily",
+      "from": 8.9,
+      "to": 17.65,
+      "clip": "guide-play",
+      "clipFrom": 0.3,
+      "speed": 1,
+      "eyebrow": "Daily challenge",
+      "headline": "Linx Daily",
+      "text": "Every player gets exactly the same letters, so the best word-finder wins, not the luckiest."
+    },
+    {
+      "id": "settings",
+      "from": 17.65,
+      "to": 30.15,
+      "clip": "guide-settings",
+      "clipFrom": 0,
+      "speed": 1,
+      "eyebrow": "Before you start",
+      "headline": "Settings",
+      "text": "Tap the Settings icon to choose a light or dark theme, English or Spanish, and sound effects on or off. Then tap the Play icon."
+    },
+    {
+      "id": "number",
+      "from": 30.15,
+      "to": 38.5,
+      "clip": "guide-number",
+      "clipFrom": 0,
+      "speed": 1,
+      "eyebrow": "New every midnight",
+      "headline": "One game a day",
+      "text": "Each day's game has its own number, and even the letters that drop in arrive in the same order for everyone."
+    },
+    {
+      "id": "again",
+      "from": 38.5,
+      "to": 44.5,
+      "clip": "guide-again",
+      "clipFrom": 9.4,
+      "speed": 1,
+      "eyebrow": "Unlimited replays",
+      "headline": "Play again",
+      "text": "Each round is sixty seconds, and your best score of the day counts."
+    },
+    {
+      "id": "explore",
+      "from": 44.5,
+      "to": 50.1,
+      "clip": "guide-long",
+      "clipFrom": 0.9,
+      "speed": 1,
+      "eyebrow": "Tip",
+      "headline": "Explore, then plan",
+      "text": "Use your first round to explore, then open the next with the best long word you spotted."
+    },
+    {
+      "id": "endings",
+      "from": 50.1,
+      "to": 59.0,
+      "clip": "guide-endings",
+      "clipFrom": 1.5,
+      "speed": 1,
+      "eyebrow": "Tip",
+      "headline": "Endings score",
+      "text": "Look for endings like ED, ING and EST. When the clock turns red, grab every short word you can find."
+    },
+    {
+      "id": "leaderboard",
+      "from": 59.0,
+      "to": 64.95,
+      "clip": "guide-leaderboard",
+      "clipFrom": 0.4,
+      "speed": 1.3,
+      "eyebrow": "Free account",
+      "headline": "Leaderboards",
+      "text": "Join today's leaderboard and see yesterday's winners, with the words they played."
+    },
+    {
+      "id": "share",
+      "from": 64.95,
+      "to": 68.98,
+      "clip": "guide-share",
+      "clipFrom": 6.2,
+      "speed": 1,
+      "eyebrow": "Challenge friends",
+      "headline": "Share your score",
+      "text": "Challenge your friends to the same letters."
+    },
+    {
+      "id": "end",
+      "from": 68.98,
+      "to": 77.6,
+      "card": "end",
+      "tagline": "Linx Daily: same letters, every player, every day.",
+      "cta": "Play online at LetterLinx.com",
+      "sub": "or download the app today!",
+      "badge": "promo/google-play-badge.svg",
+      "ctaAt": 4.3
+    }
+  ]
+}

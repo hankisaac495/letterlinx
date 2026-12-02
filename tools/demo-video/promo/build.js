@@ -94,8 +94,8 @@ const cards = {
     return page(`<div class="center" style="gap:34px">
       <div class="a" data-in=".1" data-s=".85" style="display:flex;align-items:center;gap:30px">${mark(78)}<span class="headline" style="font-size:136px">${esc(BRAND)}</span></div>
       <div class="a text big" data-in=".55" style="color:${C.gold};max-width:${V ? 900 : 1700}px">${esc(s.tagline)}</div>
-      <div class="a" data-in="3.2" style="font-weight:900;font-size:${V ? 46 : 58}px;background:${C.gold};color:${C.goldInk};padding:20px ${V ? 34 : 46}px;border-radius:26px;box-shadow:0 8px 0 ${C.goldEdge}">${esc(s.cta)}</div>
-      <div class="a" data-in="3.7" style="display:flex;flex-direction:${V ? "column" : "row"};align-items:center;gap:${V ? 22 : 28}px;font-weight:800;font-size:44px">${esc(s.sub)}${badge ? `<img src="${img(badge)}" style="height:${V ? 110 : 96}px">` : ""}</div></div>`); },
+      <div class="a" data-in="${s.ctaAt || 3.2}" style="font-weight:900;font-size:${V ? 46 : 58}px;background:${C.gold};color:${C.goldInk};padding:20px ${V ? 34 : 46}px;border-radius:26px;box-shadow:0 8px 0 ${C.goldEdge}">${esc(s.cta)}</div>
+      <div class="a" data-in="${(s.ctaAt || 3.2) + .5}" style="display:flex;flex-direction:${V ? "column" : "row"};align-items:center;gap:${V ? 22 : 28}px;font-weight:800;font-size:44px">${esc(s.sub)}${badge ? `<img src="${img(badge)}" style="height:${V ? 110 : 96}px">` : ""}</div></div>`); },
 };
 
 const ff = (args) => execFileSync("ffmpeg", ["-y", "-loglevel", "error", ...args]);
