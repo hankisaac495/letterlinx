@@ -31,6 +31,17 @@ module.exports = L.route(async (req, res, p) => {
   if (req.method !== "GET") return res.status(405).json({ error: "method_not_allowed" });
   const me = await L.currentPlayer(req, p);
   if (!me) return res.status(401).json({ error: "signed_out" });
+  // GET /api/stats?embed=mine -> a publisher's embed results for the last 30 days, per website and game, and per day
+  if ((req.query || {}).embed === "mine") {
+    if (!me.publisher || !me.partner_id) return res.status(403).json({ error: "not_publisher" });
+    const [sites, days] = await Promise.all([
+      p.query(`select host, game, lang, sum(views)::int as views, sum(opens)::int as opens, sum(starts)::int as starts, sum(finishes)::int as finishes
+                 from embed_stats where partner = $1 and day > current_date - 30 group by host, game, lang order by sum(starts) desc, sum(opens) desc`, [me.partner_id]),
+      p.query(`select to_char(day, 'YYYY-MM-DD') as day, sum(views)::int as views, sum(opens)::int as opens, sum(starts)::int as starts
+                 from embed_stats where partner = $1 and day > current_date - 30 group by day order by day`, [me.partner_id]),
+    ]);
+    return res.status(200).json({ partnerId: me.partner_id, sites: sites.rows, days: days.rows });
+  }
   const q = req.query || {};
   const mode = L.modes[q.mode] ? q.mode : "classic";
   const tz = typeof q.tz === "string" && q.tz.length < 64 && validZone(q.tz) ? q.tz : "UTC";

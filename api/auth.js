@@ -49,6 +49,8 @@ module.exports = L.route(async (req, res, p) => {
     if (password.length < 8 || password.length > 200) return res.status(400).json({ error: "bad_password" });
     const addr = L.readAddress(b.address);
     if (addr.error) return res.status(400).json({ error: addr.error });
+    const pub = b.publisher === true ? L.readSite(b.site) : null;           // "I am a publisher", with their website
+    if (pub && pub.error) return res.status(400).json({ error: pub.error });
     let player;
     try {
       const r = await p.query(
@@ -61,6 +63,7 @@ module.exports = L.route(async (req, res, p) => {
       if (e.code === "23505") return res.status(409).json({ error: /screen_name/.test(e.constraint || "") ? "name_taken" : "email_taken" });
       throw e;
     }
+    if (pub) player = await L.makePublisher(p, player, pub.site);
     await L.saveGames(p, player.id, b.games);
     await L.startSession(res, p, player.id);
     const emailSent = L.MAIL_ON ? (await L.sendCode(p, player, "verify", b.lang)) === "sent" : true;
