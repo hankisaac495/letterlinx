@@ -10,6 +10,8 @@ function gtag(){dataLayer.push(arguments);}
 (function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','GTM-N3VRM45M');
 </script>
 <!-- End Google Tag Manager -->
+<!-- Embed mode (?embed=1): the game inside embed.js's pop-up on another website. No ads there. -->
+<script>if (/[?&]embed=1(&|$)/.test(location.search)) { document.documentElement.classList.add("embed"); (window.adsbygoogle = window.adsbygoogle || []).pauseAdRequests = 1; }</script>
 <!-- Google AdSense -->
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2508666501518811"
      crossorigin="anonymous"></script>
@@ -371,6 +373,9 @@ h2 { font-family: var(--display); font-size: 1.3rem; font-weight: 800; text-wrap
 .prizeadmin .pa-win .acts { display: flex; gap: 6px; flex-wrap: wrap; }
 /* reactions */
 #nav button { position: relative; }
+.embwrap { overflow-x: auto; }
+.embtable { width: 100%; border-collapse: collapse; font-size: 14px; }
+.embtable th, .embtable td { padding: 6px 8px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--line, rgba(0,0,0,.08)); }
 .navbadge { position: absolute; top: 2px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--bad); color: #fff;
   font-size: .7rem; font-weight: 900; line-height: 18px; text-align: center; }
 .namebtn { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
@@ -875,6 +880,7 @@ nav.locked button:not([aria-current="page"]) { opacity: .35; }
     <p class="msg" id="adminMsg" role="status"></p>
     <div id="adminLeaders"></div>
     <div class="tiles" id="adminTotals"></div>
+    <div id="adminEmbeds"></div>
     <div class="sharebox donatebox">
       <div class="sharetext"><strong>Weekly stats email</strong><span id="weeklyMsg">Sent on Mondays to players who opted in. Preview yours or send yourself a test.</span></div>
       <div class="donatebtns"><a class="btn" id="weeklyPreview" href="/api/weekly-email?preview=1" target="_blank" rel="noopener">Preview</a><button class="btn" id="weeklyTest" type="button">Send me a test</button></div>
@@ -1058,10 +1064,38 @@ nav.locked button:not([aria-current="page"]) { opacity: .35; }
   }
   const saveLocal = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 
+  /* ---------- embed mode: ?embed=1&game=&theme=&partner=&host= (set by embed.js) ---------- */
+  // The game runs in a frame on a publisher's website. Guests play there; signing in, and every other link, opens
+  // LetterLinx.com in a new tab, tagged with UTM codes so visits from each publisher show up in analytics.
+  const EMBED = (() => {
+    const q = new URLSearchParams(location.search);
+    if (q.get("embed") !== "1") return null;
+    const e = { game: ["daily", "booster", "wordfinder", "menu"].includes(q.get("game")) ? q.get("game") : "menu",
+      partner: (q.get("partner") || "").toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 40),
+      host: (q.get("host") || "").toLowerCase().replace(/[^a-z0-9.:-]/g, "").slice(0, 100) };
+    S.tourSeen = true;                                                    // no welcome tour inside a publisher's page
+    if (["light", "dark"].includes(q.get("theme"))) S.theme = q.get("theme");
+    if (e.game !== "menu") S.variant = e.game;
+    return e;
+  })();
+  // a LetterLinx.com address with this publisher's UTM codes
+  const embedLink = (href) => {
+    const u = new URL(href, location.origin);
+    u.searchParams.set("utm_source", EMBED.partner || EMBED.host || "embed");
+    u.searchParams.set("utm_medium", "embed");
+    u.searchParams.set("utm_campaign", EMBED.game);
+    return u.href;
+  };
+  if (EMBED) document.addEventListener("click", (e) => {             // links open LetterLinx.com in a new tab, not in the frame
+    const a = e.target.closest("a[href]"); if (!a || a.target === "_blank" || /^(#|mailto:|javascript:)/.test(a.getAttribute("href"))) return;
+    if (new URL(a.href).origin !== location.origin) { a.target = "_blank"; a.rel = "noopener"; return; }
+    e.preventDefault(); window.open(embedLink(a.href), "_blank", "noopener");
+  }, true);
+
   /* ---------- game version ---------- */
   /* interface text follows the word language */
   // The build number shown on the Settings screen. Raise it by one (001.001 → 001.002) with every release to main.
-  const BUILD = "001.005";
+  const BUILD = "001.006";
   const t = (key, vars) => {
     let str = (window.LLX_I18N[mode.lang] || {})[key] ?? window.LLX_I18N.en[key] ?? key;
     for (const k in vars || {}) str = str.split("{" + k + "}").join(vars[k]);
@@ -1098,7 +1132,14 @@ nav.locked button:not([aria-current="page"]) { opacity: .35; }
   const browserLang = (navigator.language || "").slice(0, 2).toLowerCase();
   const pageLang = /^\/es(\/|$)/.test(location.pathname) ? "es" : null;   // the /es/ page opens in Spanish
   const guess = Object.keys(M.modes).find((id) => M.modes[id].lang === (pageLang || browserLang)) || M.defaultMode;
-  const track = (event, params) => { try { window.dataLayer.push({ event, ...params }); } catch (e) {} };  // analytics events for Tag Manager
+  const track = (event, params) => {                                  // analytics events for Tag Manager
+    try { window.dataLayer.push({ event, ...params, ...(EMBED ? { embed_partner: EMBED.partner || "(none)", embed_host: EMBED.host || "(unknown)" } : {}) }); } catch (e) {}
+    // embedded rounds are also counted on our server, per publisher site (Admin dashboard > Embedded games)
+    if (EMBED && (event === "round_start" || event === "round_end")) try {
+      navigator.sendBeacon("/api/stats", JSON.stringify({ e: event === "round_start" ? "start" : "finish", h: EMBED.host, p: EMBED.partner,
+        g: params && params.game_variant || EMBED.game, l: pageLang || mode.lang }));
+    } catch (e) {}
+  };
   let modeId = M.modes[S.mode] ? S.mode : guess, mode = M.modes[modeId];
 
   /* each language's word list is downloaded the first time it is needed */
@@ -2106,6 +2147,7 @@ nav.locked button:not([aria-current="page"]) { opacity: .35; }
   /* ---------- navigation ---------- */
   function show(name) {
     if (phase === "playing" && variant !== "wordfinder" && name !== "game") return;
+    if (EMBED && name === "account") return embedAccount();         // embed mode: sign in on LetterLinx.com
     for (const s of ["game", "games", "settings", "leaderboard", "account", "admin"]) $("s-" + s).hidden = s !== name;
     $("toast").hidden = true;                                       // a passing message goes when the screen changes
     document.querySelectorAll("#nav button").forEach((b) => b.dataset.go === (name === "admin" ? "settings" : name) ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
@@ -2116,6 +2158,8 @@ nav.locked button:not([aria-current="page"]) { opacity: .35; }
     if (name === "games") renderVariants();
   }
   $("nav").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) show(b.dataset.go); });
+  // embed mode: signing in doesn't work inside another website's frame (browsers block the cookie), so it opens LetterLinx.com
+  const embedAccount = () => window.open(embedLink((pageLang === "es" ? "/es/" : "/") + "#account"), "_blank", "noopener");
 
   /* ---------- install as an app ----------
      Browser bars only go away when the game is opened from the home screen. Android and desktop Chrome offer an
@@ -2138,7 +2182,7 @@ nav.locked button:not([aria-current="page"]) { opacity: .35; }
     try { await p.prompt(); const r = await p.userChoice; track("install_prompt", { outcome: r && r.outcome }); } catch (e) {}
     renderInstall();
   });
-  if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
+  if ("serviceWorker" in navigator && !EMBED) window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
 
   /* ---------- settings ---------- */
   const sysDark = () => window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches;
@@ -2721,6 +2765,21 @@ nav.locked button:not([aria-current="page"]) { opacity: .35; }
     for (const [n, label] of [[t.players, "players"], [t.confirmed, "confirmed"], [t.players_7d, "new in 7 days"], [t.rounds, "rounds played"], [t.rounds_7d, "rounds in 7 days"], [t.subscribers, "get weekly email"], [t.reactions_7d || 0, "reactions in 7 days"]]) {
       const tile = el("div"); tile.appendChild(el("b", null, n)); tile.appendChild(el("span", null, label)); totals.appendChild(tile);
     }
+    // games embedded on other websites (embed.js), last 30 days
+    const emb = $("adminEmbeds"); emb.textContent = "";
+    if (d.embeds) {
+      emb.appendChild(el("div", "adminhead")).appendChild(el("h2", null, "Embedded games · last 30 days"));
+      if (!d.embeds.length) emb.appendChild(el("p", "note", "No plays from embedded games yet. Publishers get the code at letterlinx.com/embed/."));
+      else {
+        const tb = el("table", "embtable"), head = el("tr");
+        for (const h of ["Website", "Partner", "Seen", "Opened", "Rounds", "Finished", "Games"]) head.appendChild(el("th", null, h));
+        tb.appendChild(el("thead")).appendChild(head); const body = tb.appendChild(el("tbody"));
+        for (const x of d.embeds) { const tr = el("tr");
+          for (const v of [x.host, x.partner || "–", x.views, x.opens, x.starts, x.finishes, x.games]) tr.appendChild(el("td", null, String(v)));
+          body.appendChild(tr); }
+        const wrap = el("div", "panel embwrap"); wrap.appendChild(tb); emb.appendChild(wrap);
+      }
+    }
     const q = $("adminSearch").value.trim().toLowerCase();
     const shown = d.players.filter((p) => !q || [p.screenName, p.first, p.last, p.email].join(" ").toLowerCase().includes(q));
     $("adminCount").textContent = shown.length === d.players.length ? d.players.length + " total" : shown.length + " of " + d.players.length;
@@ -2932,6 +2991,8 @@ nav.locked button:not([aria-current="page"]) { opacity: .35; }
   buildBoard(); renderAll();
   if (variant === "wordfinder") wfEnter();                    // straight into the day's puzzle, resumed if it was started
   if (!S.tourSeen) openTour();
+  if (EMBED && EMBED.game === "menu") show("games");
+  if (!EMBED && location.hash === "#account") { history.replaceState(null, "", location.pathname + location.search); $("tour").hidden = true; show("account"); }
   useDict();
   initCloud();
 })();

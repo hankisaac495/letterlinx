@@ -44,6 +44,11 @@
       "source": "/prizes",
       "destination": "/prizes/",
       "permanent": true
+    },
+    {
+      "source": "/embed",
+      "destination": "/embed/",
+      "permanent": true
     }
   ],
   "crons": [

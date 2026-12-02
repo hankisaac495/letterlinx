@@ -146,6 +146,19 @@ create table if not exists reaction_mutes (
   muted_id uuid not null references players (id) on delete cascade,
   primary key (player_id, muted_id)
 );
+-- embedded games on other websites (embed.js): daily counts per publisher site, partner ID, game and language
+create table if not exists embed_stats (
+  day date not null,
+  partner text not null default '',
+  host text not null,
+  game text not null,
+  lang text not null,
+  views integer not null default 0,
+  opens integer not null default 0,
+  starts integer not null default 0,
+  finishes integer not null default 0,
+  primary key (day, partner, host, game, lang)
+);
 alter table wf_plays add column if not exists outcome text;            -- null while playing; solved, surrender or timeout once over
 alter table wf_plays add column if not exists last_hint_at timestamptz;
 update wf_plays set outcome = 'solved' where finished_at is not null and outcome is null;
