@@ -447,6 +447,8 @@ a.btn { display: inline-block; text-decoration: none; text-align: center; }
 .sharebox.signbox .btn { background: var(--bad); color: var(--on-state); }
 .sharebox { width: 100%; display: flex; align-items: center; gap: 13px; text-align: left; background: var(--surface); border-radius: 15px; padding: 14px 16px;
   box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--brand) 35%, transparent); }
+.installbox { flex-wrap: wrap; }
+.playbadge { display: block; line-height: 0; border-radius: 8px; } .playbadge img { height: 46px; width: auto; }
 .sharetext { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .sharetext strong { font-size: 1.12rem; font-weight: 800; line-height: 1.2; }
 .sharetext span { font-size: .96rem; color: var(--muted); line-height: 1.35; }
@@ -740,6 +742,7 @@ nav.locked button:not([aria-current="page"]) { opacity: .35; }
     <div class="sharebox installbox" id="installBox" hidden>
       <div class="sharetext"><strong data-t="install.title">Get the app</strong><span id="installText"></span></div>
       <button class="btn" id="installBtn" type="button" data-t="install.button" hidden>Install</button>
+      <a class="playbadge" id="playLink" href="https://play.google.com/store/apps/details?id=com.letterlinx.app" target="_blank" rel="noopener" hidden><img src="/brand/google-play-badge.svg" width="135" height="40" alt="Get it on Google Play"></a>
     </div>
     <button class="btn primary" id="replayTour" type="button" data-t="set.tour">Replay the welcome tour</button>
     <p class="buildno"><span data-t="set.build">Build</span> <span id="buildNo"></span></p>
@@ -1099,7 +1102,7 @@ nav.locked button:not([aria-current="page"]) { opacity: .35; }
   /* ---------- game version ---------- */
   /* interface text follows the word language */
   // The build number shown on the Settings screen. Raise it by one (001.001 → 001.002) with every release to main.
-  const BUILD = "001.007";
+  const BUILD = "001.008";
   const t = (key, vars) => {
     let str = (window.LLX_I18N[mode.lang] || {})[key] ?? window.LLX_I18N.en[key] ?? key;
     for (const k in vars || {}) str = str.split("{" + k + "}").join(vars[k]);
@@ -2166,20 +2169,28 @@ nav.locked button:not([aria-current="page"]) { opacity: .35; }
   const embedAccount = () => window.open(embedLink((pageLang === "es" ? "/es/" : "/") + "#account"), "_blank", "noopener");
 
   /* ---------- install as an app ----------
-     Browser bars only go away when the game is opened from the home screen. Android and desktop Chrome offer an
-     install prompt the page can trigger; iPhone and iPad need the player to use Share > Add to Home Screen. */
+     Browser bars only go away when the game is opened from the home screen. LetterLinx is on Google Play: Android
+     phones and computers get the Play badge (desktop Chrome can also install it here); iPhone and iPad, with no store
+     app yet, get Share > Add to Home Screen. The Play app runs this same page full screen ("standalone"), so the box
+     hides there, as it does for anyone who already installed it, and inside publishers' frames. */
+  const PLAY_URL = "https://play.google.com/store/apps/details?id=com.letterlinx.app";
   const installed = () => (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;
   let installPrompt = null;
   function renderInstall() {
     const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-    const show = !installed() && (installPrompt || ios);
+    const android = /Android/i.test(navigator.userAgent), play = !ios;
+    const show = !EMBED && !installed();
     $("installBox").hidden = !show;
     if (!show) return;
-    $("installBtn").hidden = !installPrompt;
-    $("installText").textContent = installPrompt ? t("install.text") : t("install.ios");
+    const both = play && installPrompt && !android;               // a computer: the Play app for their phone, or install here
+    $("installBtn").hidden = !installPrompt || android;          // on Android the Play app replaces the home-screen install
+    $("playLink").hidden = !play;
+    $("playLink").href = PLAY_URL + (mode.lang === "es" ? "&hl=es" : "") + "&referrer=" + encodeURIComponent("utm_source=letterlinx.com&utm_medium=settings");
+    $("installText").textContent = ios ? t("install.ios") : both ? t("install.playOrHere") : t("install.play");
   }
   window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installPrompt = e; renderInstall(); });
   window.addEventListener("appinstalled", () => { installPrompt = null; track("app_installed", {}); renderInstall(); });
+  $("playLink").addEventListener("click", () => track("play_store_click", { where: "settings" }));
   $("installBtn").addEventListener("click", async () => {
     if (!installPrompt) return;
     const p = installPrompt; installPrompt = null;

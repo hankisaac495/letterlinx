@@ -69,6 +69,10 @@ li { margin-bottom: 8px; }
 footer { border-top: 1px solid var(--line); padding-block: 20px calc(24px + env(safe-area-inset-bottom, 0px)); color: var(--muted); font-size: .95rem; }
 footer nav { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-bottom: 8px; }
 footer p { margin: 0; }
+.playbadge { display: inline-block; line-height: 0; margin: 4px 0 12px; } .playbadge img { height: 46px; width: auto; }
+/* no Play badge on iPhone and iPad (only WebKit has -webkit-touch-callout), or inside the installed app */
+@supports (-webkit-touch-callout: none) { .playbadge, .playapp { display: none; } }
+@media (display-mode: standalone) { .playbadge, .playapp { display: none; } }
 
 /* Learn section: guides and articles */
 .crumbs { margin: 0 0 6px; font-size: .9rem; color: var(--muted); }
