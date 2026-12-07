@@ -2185,6 +2185,9 @@ nav.locked button:not([aria-current="page"]) { opacity: .35; }
     const both = play && installPrompt && !android;               // a computer: the Play app for their phone, or install here
     $("installBtn").hidden = !installPrompt || android;          // on Android the Play app replaces the home-screen install
     $("playLink").hidden = !play;
+    const img = $("playLink").querySelector("img");                // the badge in the player's language
+    img.src = mode.lang === "es" ? "/brand/google-play-badge-es.png" : "/brand/google-play-badge.svg";
+    img.alt = mode.lang === "es" ? "Descargar en Google Play" : "Get it on Google Play";
     $("playLink").href = PLAY_URL + (mode.lang === "es" ? "&hl=es" : "") + "&referrer=" + encodeURIComponent("utm_source=letterlinx.com&utm_medium=settings");
     $("installText").textContent = ios ? t("install.ios") : both ? t("install.playOrHere") : t("install.play");
   }
