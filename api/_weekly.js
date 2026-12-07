@@ -93,7 +93,9 @@ async function wordfinderWeek(p, player, mode) {
 async function playerWeek(p, player, mode) {
   const s = (await p.query(
     `select count(*)::int as rounds,
-            count(distinct (played_at at time zone '${ZONE}')::date)::int as days,
+            -- the last 7 calendar days, ending today (a 7 x 24 hour window touches 8 dates, which showed as "8/7")
+            count(distinct (played_at at time zone '${ZONE}')::date)
+              filter (where (played_at at time zone '${ZONE}')::date > (now() at time zone '${ZONE}')::date - 7)::int as days,
             coalesce(max(score) filter (where game is not null), 0)::int as daily,
             coalesce(max(score) filter (where game is null), 0)::int as booster
        from games where player_id = $1 and mode = $2 and played_at > now() - interval '7 days'`, [player.id, mode])).rows[0];
