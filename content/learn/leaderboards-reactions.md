@@ -83,7 +83,7 @@ Reactions let you cheer on other players. There's no chat and no typing: you pic
 
 On any leaderboard, tap a player's name. A panel opens showing the score you're reacting to; pick a reaction and it's sent.
 
-![The React to WordNerd panel for Linx Daily 115, 88 points, with buttons for Great game!, Nice score!, Well played, Brainiac!, So fast!, So close!, OMG! and Rematch?](/learn/img/react-picker.jpg "Tap a name on a leaderboard, then pick a reaction.")
+![The React to WordNerd panel for Linx Daily 115, 88 points, with buttons for Great game!, Nice score!, Well played, Brainiac!, So fast!, So close!, OMG!, Rematch?, Nicely done!, Long words!, Amazing! and I'm impressed!](/learn/img/react-picker.jpg "Tap a name on a leaderboard, then pick a reaction.")
 
 The reactions are:
 
@@ -98,6 +98,10 @@ The reactions are:
 | 😉 So close! | Everyone else on the leaderboard |
 | 😮 OMG! | Scores that seem impossible |
 | 🔁 Rematch? | A friendly challenge |
+| 👍 Nicely done! | A good round, any size |
+| 📏 Long words! | A board full of long finds |
+| 🤩 Amazing! | A score that made your day |
+| 🤯 I'm impressed! | A score you can't believe |
 
 "Nice win!" is offered only for players in Yesterday's Winners, and "So close!" only for everyone else, so you can't accidentally rub it in.
 

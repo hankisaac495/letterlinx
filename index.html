@@ -383,14 +383,18 @@ a.btn { display: block; text-align: center; text-decoration: none; }
 .namebtn::after { content: "＋🙂"; font-size: .72em; opacity: .55; }
 .reactsheet { gap: 12px; }
 .reactgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.reactgrid button { border: 0; background: var(--surface); border-radius: 12px; padding: 10px 8px; font: inherit; font-weight: 700; color: var(--ink); text-align: left;
-  display: flex; align-items: center; gap: 7px; cursor: pointer; white-space: nowrap; min-width: 0; }
+.reactgrid button { border: 0; background: var(--surface); border-radius: 12px; padding: 10px 7px; font: inherit; font-weight: 700; color: var(--ink); text-align: left;
+  display: flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap; min-width: 0; }
 .reactgrid button .e { font-size: 1.35rem; line-height: 1; }
-@media (max-width: 370px) {                                        /* the smallest phones: every reaction still on one line */
+@media (max-width: 400px) {                                        /* phones: every reaction still on one line */
   .reactsheet { padding: 16px 12px; }
   .reactgrid { gap: 6px; }
   .reactgrid button { font-size: .86rem; padding: 9px 6px; gap: 5px; }
   .reactgrid button .e { font-size: 1.1rem; }
+}
+@media (max-width: 340px) {                                        /* 320px-wide phones */
+  .reactgrid button { font-size: .8rem; padding: 9px 5px; gap: 4px; }
+  .reactgrid button .e { font-size: 1.05rem; }
 }
 .reactgrid button:disabled { opacity: .45; cursor: default; }
 #reactMsg:empty { display: none; }
@@ -1102,7 +1106,7 @@ nav.locked button:not([aria-current="page"]) { opacity: .35; }
   /* ---------- game version ---------- */
   /* interface text follows the word language */
   // The build number shown on the Settings screen. Raise it by one (001.001 → 001.002) with every release to main.
-  const BUILD = "001.008";
+  const BUILD = "001.009";
   const t = (key, vars) => {
     let str = (window.LLX_I18N[mode.lang] || {})[key] ?? window.LLX_I18N.en[key] ?? key;
     for (const k in vars || {}) str = str.split("{" + k + "}").join(vars[k]);
@@ -2525,7 +2529,8 @@ nav.locked button:not([aria-current="page"]) { opacity: .35; }
   /* ---------- reactions ----------
      Registered players send each other one of a few preset reactions about a score: tap a name on a leaderboard.
      Received reactions show in a list on the Account screen, with a badge on the Account tab and tallies on your scores. */
-  const REACTS = [["great", "🎉"], ["fire", "🔥"], ["well", "👏"], ["brainiac", "🧠"], ["fast", "⚡"], ["congrats", "🏆"], ["close", "😉"], ["how", "😮"], ["rematch", "🔁"]];
+  const REACTS = [["great", "🎉"], ["fire", "🔥"], ["well", "👏"], ["brainiac", "🧠"], ["fast", "⚡"], ["congrats", "🏆"], ["close", "😉"], ["how", "😮"], ["rematch", "🔁"],
+    ["nice", "👍"], ["long", "📏"], ["amazing", "🤩"], ["impressed", "🤯"]];
   const reactEmoji = Object.fromEntries(REACTS);
   let reactData = null, reactNudged = 0;          // reactNudged: how many unseen reactions the last "you got reactions" message covered
   const fmtLabel = (l) => !l ? "" : l.v === "wf" ? t("react.ctxWf", { n: l.n, time: clockText(l.ms) })
