@@ -111,6 +111,7 @@ A few rules keep it friendly:
 
 - You need to be signed in with a confirmed email address to send reactions.
 - You can send one reaction per score. Each player's score in each game counts separately, so you can react to the same player again on a different day.
+- When a score makes Yesterday's Winners, you can react to it once more from there, to congratulate the win, even if you already reacted to it on the day.
 - You can't react to your own scores, and you can send up to 30 reactions a day.
 - Reactions only go to members. Guests on the WordFinder leaderboard, and players who've turned reactions off, can't receive them.
 

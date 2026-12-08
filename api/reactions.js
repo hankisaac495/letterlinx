@@ -3,6 +3,8 @@
 // GET  /api/reactions                                   -> the signed-in player's reactions (newest first), unseen count, tallies per score
 // POST /api/reactions { action: "send", to, kind, subject } -> react to one of `to`'s scores:
 //        subject { type: "daily", mode, game } | { type: "booster", mode } | { type: "wf", lang, day }
+//        win: true (from Yesterday's Winners) makes it a separate reaction to the winning score, so players who reacted
+//        to the score yesterday can congratulate the win too
 // POST /api/reactions { action: "seen" }                 -> marks everything as seen (clears the badge)
 // POST /api/reactions { action: "settings", on }         -> allow or stop reactions to this player
 // POST /api/reactions { action: "mute", from }           -> hides reactions from one player
@@ -84,8 +86,9 @@ module.exports = L.route(async (req, res, p) => {
   }
   if (!subject) return res.status(404).json({ error: "no_score" });
 
-  // "Nice win!" is only for a top-3 finish in that game
-  if (b.kind === "congrats") {
+  // "Nice win!", and any reaction sent from Yesterday's Winners, is only for a top-3 finish in that game
+  const win = s.win === true && s.type !== "booster";
+  if (b.kind === "congrats" || win) {
     let top3 = [];
     if (s.type === "daily") top3 = (await p.query(
       `select player_id from (select distinct on (g.player_id) g.player_id, g.score, g.played_at from games g join players pl on pl.id = g.player_id
@@ -95,6 +98,7 @@ module.exports = L.route(async (req, res, p) => {
     else if (s.type === "wf") top3 = (await F.leaderboard(p, L.langOf(s.lang), s.day, 3, null)).players
       .filter((x) => String(x.name).toLowerCase() === to.screen_name.toLowerCase()).map(() => to.id);
     if (!top3.includes(to.id)) return res.status(400).json({ error: "not_winner" });
+    if (win) { subject += ":win"; label.win = true; }
   }
 
   // a muted sender is told it was sent, but the receiver never sees it
