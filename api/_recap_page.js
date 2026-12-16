@@ -27,9 +27,13 @@ const T = {
     months: "Browse by month", newer: "Newer puzzles", older: "Older puzzles", pageOf: (n, m) => `Page ${n} of ${m}`,
     monthLead: (m) => `Every Linx WordFinder puzzle from ${m}, with its answers, hints and notes.`,
     prevMonth: "Previous month", nextMonth: "Next month", count: (n) => n === 1 ? "1 puzzle" : n + " puzzles",
+    site: "LetterLinx", crumbs: "Breadcrumb", og: "en_US", ogAlt: "es_ES", image: "/og-wordfinder.png",
+    recapDesc: (n, topic, date) => `The answers to Linx WordFinder #${n} (${topic}), played on ${date}: all six words with their hints and a short note on each, plus the solved board.`,
+    indexDesc: "Answers to every past Linx WordFinder puzzle: the six words, their hints and a short note on each, by day and by month.",
+    monthDesc: (m) => `Answers to every Linx WordFinder puzzle from ${m}: the six words, hints and notes for each day.`,
   },
   es: {
-    locale: "es-ES", game: "Linx WordFinder", num: (n) => "n.º " + n, archive: "Archivo de Linx WordFinder",
+    locale: "es-ES", game: "Linx WordFinder", num: (n) => "n.º\u00a0" + n, archive: "Archivo de Linx WordFinder",
     words: "Las seis palabras", hint: "Pista", board: "El tablero resuelto", stats: "Así fue el día",
     boardAlt: (topic, list) => `El tablero resuelto de Linx WordFinder sobre ${topic}. Las seis palabras son ${list}.`,
     players: "Jugadores", median: "Tiempo mediano", fastest: "Mejor tiempo", noHints: "Resuelto sin pistas",
@@ -45,6 +49,10 @@ const T = {
     months: "Por meses", newer: "Retos más recientes", older: "Retos más antiguos", pageOf: (n, m) => `Página ${n} de ${m}`,
     monthLead: (m) => `Todos los retos de Linx WordFinder de ${m}, con sus soluciones, pistas y notas.`,
     prevMonth: "Mes anterior", nextMonth: "Mes siguiente", count: (n) => n === 1 ? "1 reto" : n + " retos",
+    site: "LetterLinx", crumbs: "Ruta de navegación", og: "es_ES", ogAlt: "en_US", image: "/og-wordfinder-es.png",
+    recapDesc: (n, topic, date) => `Las soluciones de Linx WordFinder n.º ${n} (${topic}), jugado el ${date}: las seis palabras con sus pistas y una breve nota sobre cada una, y el tablero resuelto.`,
+    indexDesc: "Las soluciones de todos los retos anteriores de Linx WordFinder: las seis palabras, sus pistas y una breve nota sobre cada una, por días y por meses.",
+    monthDesc: (m) => `Las soluciones de todos los retos de Linx WordFinder de ${m}: las seis palabras, pistas y notas de cada día.`,
   },
 };
 const tr = (lang) => T[lang === "es" ? "es" : "en"];
@@ -85,6 +93,8 @@ function boardSvg(lang, { grid, paths, words, topic }) {
 
 const CSS = `
 .recap h1 { font-size: clamp(1.5rem, 4.5vw, 2.1rem); line-height: 1.2; margin-bottom: .3em; }
+.crumbs ol { list-style: none; padding: 0; margin: 0 0 6px; display: flex; flex-wrap: wrap; gap: 4px; font-size: .9rem; font-weight: 700; color: var(--muted); }
+.crumbs li + li::before { content: "›"; margin-right: 4px; }
 .recap .eyebrow { text-transform: uppercase; letter-spacing: .08em; font-weight: 800; font-size: .85rem; color: var(--muted); margin: 0; }
 .wlist { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
 .wlist li { background: var(--surface); border-radius: 16px; padding: 16px 18px; border-left: 8px solid var(--wc); }
@@ -111,6 +121,44 @@ svg.board { width: 100%; max-width: 330px; height: auto; --tile: var(--surface);
 .adslot { display: none; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 `;
+
+/* search and sharing tags. o = { lang, url, title, description, alternates: { en, es } (urls of the pages in each
+   language that are public, or null), type: "article" | "website", crumbs: [[name, url], ...], article: {...} | null } */
+const jsonld = (x) => `<script type="application/ld+json">${JSON.stringify(x).replace(/</g, "\\u003c")}</script>\n`;
+function seoHead(o) {
+  const t = tr(o.lang), alts = o.alternates || {}, abs = (u) => SITE + u;
+  let h = "";
+  if (alts.en && alts.es) {
+    h += `<link rel="alternate" hreflang="en" href="${abs(alts.en)}">\n<link rel="alternate" hreflang="es" href="${abs(alts.es)}">\n`;
+    h += `<link rel="alternate" hreflang="x-default" href="${abs(alts.en)}">\n`;
+  }
+  h += `<meta property="og:type" content="${o.type || "website"}">
+<meta property="og:site_name" content="LetterLinx">
+<meta property="og:title" content="${esc(o.ogTitle || o.title)}">
+<meta property="og:description" content="${esc(o.description)}">
+<meta property="og:url" content="${abs(o.url)}">
+<meta property="og:image" content="${SITE}${t.image}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="${t.og}">
+${alts.en && alts.es ? `<meta property="og:locale:alternate" content="${t.ogAlt}">\n` : ""}<meta name="twitter:card" content="summary_large_image">
+`;
+  if (o.article) h += `<meta property="article:published_time" content="${o.article.published}">\n<meta property="article:modified_time" content="${o.article.modified}">\n`;
+  const crumbs = { "@context": "https://schema.org", "@type": "BreadcrumbList",
+    itemListElement: o.crumbs.map(([name, url], i) => ({ "@type": "ListItem", position: i + 1, name, item: abs(url) })) };
+  h += jsonld(crumbs);
+  if (o.article) h += jsonld({ "@context": "https://schema.org", "@type": "Article", headline: o.article.headline, description: o.description,
+    inLanguage: o.lang, url: abs(o.url), mainEntityOfPage: abs(o.url), image: SITE + t.image,
+    datePublished: o.article.published, dateModified: o.article.modified,
+    author: { "@type": "Organization", name: "LetterLinx", url: SITE + "/" },
+    publisher: { "@type": "Organization", name: "LetterLinx", url: SITE + "/", logo: { "@type": "ImageObject", url: SITE + "/icon-512.png" } },
+    isPartOf: { "@type": "CollectionPage", name: t.archive, url: abs(base(o.lang) + "/") } });
+  return h;
+}
+const homeUrl = (lang) => (lang === "es" ? "/es/" : "/");
+// the visible trail matching the BreadcrumbList (the last step is the page itself, not a link)
+const crumbNav = (lang, crumbs) => `<nav class="crumbs" aria-label="${esc(tr(lang).crumbs)}"><ol>${crumbs.map(([name, url], i) =>
+  i === crumbs.length - 1 ? `<li><span aria-current="page">${esc(name)}</span></li>` : `<li><a href="${url}">${esc(name)}</a></li>`).join("")}</ol></nav>`;
 
 /* the page around the content: the site's header and footer, in the page's language */
 function shell({ lang, title, description, url, body, head = "", status, noindex }) {
@@ -196,8 +244,13 @@ function recapPage(d) {
   <div><dt>${esc(t.noHints)}</dt><dd>${d.stats.noHintPct}%</dd></div>
 </dl>
 <p class="meta">${esc(t.statsNote)}</p>` : "";
-  const other = d.lang === "es" ? "en" : "es";
-  const body = `<p class="eyebrow">${esc(t.archive)}</p>
+  const other = d.lang === "es" ? "en" : "es", url = recapUrl(d.lang, d.day), ym = d.day.slice(0, 7);
+  const crumbs = [[t.site, homeUrl(d.lang)], [t.archive, base(d.lang) + "/"], [fmtMonth(d.lang, ym), monthUrl(d.lang, ym)], [`${t.num(d.number)} · ${d.topic}`, url]];
+  const title = `${t.game} ${t.num(d.number)}: ${d.topic} (${date}) | LetterLinx`, description = t.recapDesc(d.number, d.topic, date);
+  const head = seoHead({ lang: d.lang, url, title, ogTitle: heading, description, type: "article", crumbs,
+    alternates: d.otherLang ? { [d.lang]: url, [other]: recapUrl(other, d.otherLang) } : null,
+    article: { headline: heading, published: d.published, modified: d.modified || d.published } });
+  const body = `${crumbNav(d.lang, crumbs)}
 <h1>${esc(heading)}</h1>
 <p class="lead">${esc(d.intro)}</p>
 <div class="adslot" data-slot="recap-intro"></div>
@@ -219,7 +272,7 @@ ${st}
   ${d.otherLang ? `<li><a href="${recapUrl(other, d.otherLang)}" hreflang="${other}" lang="${other}">${esc(t.other)}</a></li>` : ""}
   <li><a href="/learn/wordfinder/">${esc(t.learn)}</a></li>
 </ul>`;
-  return shell({ lang: d.lang, title: `${t.game} ${t.num(d.number)}: ${d.topic} (${date}) | LetterLinx`, url: recapUrl(d.lang, d.day), body });
+  return shell({ lang: d.lang, title, description, url, head, body });
 }
 
 /* a list of days, newest first: "#23 · Sea creatures" with the date */
@@ -263,14 +316,16 @@ ${months}
   <li><a href="${base(other)}/" hreflang="${other}" lang="${other}">${esc(t.other)}</a></li>
   <li><a href="/learn/wordfinder/">${esc(t.learn)}</a></li>
 </ul>`;
-  const title = (d.page > 1 ? t.pageOf(d.page, d.pages) + " · " : "") + t.indexTitle + " | LetterLinx";
-  return shell({ lang: d.lang, title, url: indexUrl(d.lang, d.page), body, noindex: !d.items.length });
+  const title = (d.page > 1 ? t.pageOf(d.page, d.pages) + " · " : "") + t.indexTitle + " | LetterLinx", url = indexUrl(d.lang, d.page);
+  const head = seoHead({ lang: d.lang, url, title, description: t.indexDesc, crumbs: [[t.site, homeUrl(d.lang)], [t.archive, base(d.lang) + "/"]],
+    alternates: d.page === 1 && d.items.length && d.otherHas ? { [d.lang]: url, [other]: base(other) + "/" } : null });
+  return shell({ lang: d.lang, title, description: t.indexDesc, url, head, body, noindex: !d.items.length });
 }
 
 /* one month. d = { lang, ym: "2026-12", items (newest first), prev, next: "YYYY-MM" | null (months with public recaps) } */
 function monthPage(d) {
   const t = tr(d.lang), m = fmtMonth(d.lang, d.ym);
-  const body = `<p class="eyebrow"><a href="${base(d.lang)}/">${esc(t.archive)}</a></p>
+  const body = `${crumbNav(d.lang, [[t.site, homeUrl(d.lang)], [t.archive, base(d.lang) + "/"], [m, monthUrl(d.lang, d.ym)]])}
 <h1>${esc(t.game)} · ${esc(m)}</h1>
 <p class="lead">${esc(t.monthLead(m))}</p>
 <div class="adslot" data-slot="month-top"></div>
@@ -283,7 +338,11 @@ ${dayList(d.lang, d.items)}
   <li><a href="${base(d.lang)}/">${esc(t.index)}</a></li>
   <li><a href="${d.lang === "es" ? "/es/wordfinder/" : "/wordfinder/"}">${esc(t.today)}</a></li>
 </ul>`;
-  return shell({ lang: d.lang, title: `${t.game} · ${m} | LetterLinx`, url: monthUrl(d.lang, d.ym), body });
+  const other = d.lang === "es" ? "en" : "es", url = monthUrl(d.lang, d.ym), title = `${t.game} · ${m} | LetterLinx`;
+  const crumbs = [[t.site, homeUrl(d.lang)], [t.archive, base(d.lang) + "/"], [m, url]];
+  const head = seoHead({ lang: d.lang, url, title, description: t.monthDesc(m), crumbs,
+    alternates: d.otherHas ? { [d.lang]: url, [other]: monthUrl(other, d.ym) } : null });
+  return shell({ lang: d.lang, title, description: t.monthDesc(m), url, head, body });
 }
 
 // the same page for every archive address that isn't public (unreleased, hidden, unapproved, never existed), so a 404
@@ -295,4 +354,4 @@ function notFoundPage(lang) {
 <ul class="links"><li><a href="${lang === "es" ? "/es/wordfinder/" : "/wordfinder/"}">${esc(t.today)}</a></li><li><a href="${base(lang)}/">${esc(t.index)}</a></li></ul>` });
 }
 
-module.exports = { SITE, COLORS, INKS, T, tr, esc, base, recapUrl, monthUrl, indexUrl, fmtMonth, groupByMonth, indexPage, monthPage, fmtDate, fmtTime, boardSvg, shell, recapPage, notFoundPage };
+module.exports = { seoHead, SITE, COLORS, INKS, T, tr, esc, base, recapUrl, monthUrl, indexUrl, fmtMonth, groupByMonth, indexPage, monthPage, fmtDate, fmtTime, boardSvg, shell, recapPage, notFoundPage };

@@ -175,3 +175,57 @@ test("before any recap is public the index says so and is kept out of search", a
   assert.equal(res.code, 200);
   assert.ok(res.body.includes('name="robots" content="noindex"'));
 });
+
+// ---- phase 5: search tags, structured data and the archive sitemap ----
+const headOf = (html) => html.slice(0, html.indexOf("</head>"));
+const ldOf = (html) => [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
+
+test("a recap's description, sharing tags and structured data never name its words", async () => {
+  const day = "2026-12-15", t0 = R.releaseAt(day);
+  const res = await get(fakeRow(day, "en"), day, t0 + 1000);
+  const head = headOf(res.body);
+  for (const w of WORDS) assert.ok(!head.toUpperCase().includes(w), w + " in the <head>");
+  assert.ok(/<meta name="description" content="[^"]+">/.test(head));
+  assert.ok(head.includes('<link rel="canonical" href="https://www.letterlinx.com/wordfinder/archive/2026-12-15">'));
+  assert.ok(head.includes('property="og:image" content="https://www.letterlinx.com/og-wordfinder.png"'));
+  const ld = ldOf(res.body), art = ld.find((x) => x["@type"] === "Article"), bc = ld.find((x) => x["@type"] === "BreadcrumbList");
+  assert.equal(art.datePublished, new Date(t0).toISOString());        // published = the release moment
+  assert.ok(art.dateModified >= art.datePublished);
+  assert.equal(art.inLanguage, "en");
+  assert.deepEqual(bc.itemListElement.map((i) => i.position), [1, 2, 3, 4]);
+  assert.equal(bc.itemListElement[3].item, "https://www.letterlinx.com/wordfinder/archive/2026-12-15");
+});
+
+test("hreflang pairs a recap only with the other language's public page, and both point back", async () => {
+  const day = "2026-12-15", now = R.releaseAt(day) + 1000;
+  const both = { query: async (sql, args) => /wf_plays/.test(sql) ? { rows: [{ players: 0, finishers: 0 }] }
+    : { rows: args[1] === day ? [fakeRow(day, args[0])] : [] } };
+  for (const lang of ["en", "es"]) {
+    const res = fakeRes(); await A.handle({ method: "GET" }, res, both, { archive: day, lang }, now);
+    const h = headOf(res.body);
+    assert.ok(h.includes(`hreflang="en" href="https://www.letterlinx.com/wordfinder/archive/${day}"`), lang);
+    assert.ok(h.includes(`hreflang="es" href="https://www.letterlinx.com/es/wordfinder/archive/${day}"`), lang);
+    assert.ok(h.includes(`hreflang="x-default" href="https://www.letterlinx.com/wordfinder/archive/${day}"`), lang);
+  }
+  const alone = await get(fakeRow(day, "en"), day, now);              // no public Spanish recap: no hreflang at all
+  assert.ok(!/hreflang/.test(headOf(alone.body)));
+});
+
+test("the archive sitemap lists only public pages, with lastmod, and only at the English address", async () => {
+  const now = Date.parse("2026-12-16T13:00:00Z");
+  const pool = listPool("2026-12-17", 40, (r) => { if (r.dayk === "2026-12-14") r.recap.hidden = true; if (r.dayk === "2026-12-12") r.source = "sample"; });
+  const res = await page(pool, "sitemap.xml", now);
+  assert.equal(res.code, 200);
+  assert.match(res.headers["content-type"], /xml/);
+  const locs = [...res.body.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+  for (const d of ["2026-12-17", "2026-12-16", "2026-12-14", "2026-12-12"]) assert.ok(!locs.concat([...res.body.matchAll(/href="([^"]+)"/g)].map((m) => m[1])).some((u) => u.includes(d)), d + " in the sitemap");
+  assert.ok(locs.includes("https://www.letterlinx.com/wordfinder/archive/2026-12-15"));
+  assert.ok(locs.includes("https://www.letterlinx.com/wordfinder/archive/"));
+  assert.ok(locs.includes("https://www.letterlinx.com/wordfinder/archive/2026/11"));
+  assert.equal(locs.length, [...res.body.matchAll(/<lastmod>/g)].length);
+  assert.equal(new Set(locs).size, locs.length);
+  assert.equal((await page(pool, "sitemap.xml", now, { lang: "es" })).code, 404);
+  const robots = fs.readFileSync(path.join(ROOT, "robots.txt"), "utf8");
+  assert.ok(robots.includes("Sitemap: https://www.letterlinx.com/wordfinder/archive/sitemap.xml"));
+  assert.ok(!/Disallow: \/(es\/)?wordfinder/.test(robots));
+});

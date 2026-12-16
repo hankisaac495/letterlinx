@@ -38,7 +38,7 @@ async function listPublic(p, lang, now) {
   const latest = R.latestReleasedDay(now);
   if (latest < W.LAUNCH) return [];
   const rows = (await p.query(LIST, [lang, W.LAUNCH, latest])).rows;
-  return rows.map(withPlaceholders).filter((r) => R.isPublic(r, now)).map((r) => ({ day: r.dayk, number: W.numberOf(r.dayk), topic: r.topic }));
+  return rows.map(withPlaceholders).filter((r) => R.isPublic(r, now)).map((r) => ({ day: r.dayk, number: W.numberOf(r.dayk), topic: r.topic, modified: dates(r).modified }));
 }
 const PAGE = 60;                                                   // days per index page (about two months)
 const monthsOf = (items) => P.groupByMonth(items).map((g) => ({ ym: g.ym, count: g.items.length }));
@@ -46,13 +46,48 @@ const monthsOf = (items) => P.groupByMonth(items).map((g) => ({ ym: g.ym, count:
 async function index(p, lang, page, now) {
   const items = await listPublic(p, lang, now), pages = Math.max(1, Math.ceil(items.length / PAGE));
   if (page < 1 || page > pages) return null;
-  return P.indexPage({ lang, items: items.slice((page - 1) * PAGE, page * PAGE), page, pages, months: monthsOf(items) });
+  const otherHas = page === 1 && items.length > 0 && (await listPublic(p, lang === "es" ? "en" : "es", now)).length > 0;
+  return P.indexPage({ lang, items: items.slice((page - 1) * PAGE, page * PAGE), page, pages, months: monthsOf(items), otherHas });
 }
 async function month(p, lang, ym, now) {
   const items = await listPublic(p, lang, now), months = monthsOf(items).map((m) => m.ym);
   const i = months.indexOf(ym);
   if (i < 0) return null;                                          // no public recap that month: the same 404 as anything else
-  return P.monthPage({ lang, ym, items: items.filter((it) => it.day.startsWith(ym)), prev: months[i + 1] || null, next: months[i - 1] || null });
+  const otherHas = (await listPublic(p, lang === "es" ? "en" : "es", now)).some((it) => it.day.startsWith(ym));
+  return P.monthPage({ lang, ym, items: items.filter((it) => it.day.startsWith(ym)), prev: months[i + 1] || null, next: months[i - 1] || null, otherHas });
+}
+
+// published = the release moment; modified = the latest edit after that (an approval or a later change to the notes)
+function dates(row) {
+  const day = R.dayOfRow(row), pub = R.releaseAt(day), r = (row && row.recap) || {};
+  const edits = [r.approvedAt, r.editedAt].map((x) => Date.parse(x || "")).filter((x) => !isNaN(x));
+  return { published: new Date(pub).toISOString(), modified: new Date(Math.max(pub, ...edits)).toISOString() };
+}
+
+// the archive's sitemap: both languages' index and month pages and every public recap, with alternates and lastmod.
+// Built from the same public list as the pages, so it never names a day before its recap is public.
+async function sitemap(p, now) {
+  const other = { en: "es", es: "en" }, lists = {}, byDay = {};
+  for (const lang of ["en", "es"]) {
+    lists[lang] = await listPublic(p, lang, now);
+    byDay[lang] = new Map(lists[lang].map((it) => [it.day, it]));
+  }
+  const abs = (u) => P.SITE + u, out = [];
+  const entry = (url, lastmod, alts) => out.push(`  <url>\n    <loc>${abs(url)}</loc>${lastmod ? `\n    <lastmod>${lastmod}</lastmod>` : ""}` +
+    (alts ? `\n    <xhtml:link rel="alternate" hreflang="en" href="${abs(alts.en)}"/>\n    <xhtml:link rel="alternate" hreflang="es" href="${abs(alts.es)}"/>\n    <xhtml:link rel="alternate" hreflang="x-default" href="${abs(alts.en)}"/>` : "") + `\n  </url>`);
+  for (const lang of ["en", "es"]) {
+    const items = lists[lang], o = other[lang];
+    if (!items.length) continue;
+    const newest = (xs) => xs.reduce((m, it) => (it.modified > m ? it.modified : m), "");
+    entry(P.base(lang) + "/", newest(items), lists[o].length ? { [lang]: P.base(lang) + "/", [o]: P.base(o) + "/" } : null);
+    for (const g of P.groupByMonth(items)) {
+      const otherHas = lists[o].some((it) => it.day.startsWith(g.ym));
+      entry(P.monthUrl(lang, g.ym), newest(g.items), otherHas ? { [lang]: P.monthUrl(lang, g.ym), [o]: P.monthUrl(o, g.ym) } : null);
+    }
+    for (const it of items) entry(P.recapUrl(lang, it.day), it.modified,
+      byDay[o].has(it.day) ? { [lang]: P.recapUrl(lang, it.day), [o]: P.recapUrl(o, it.day) } : null);
+  }
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${out.join("\n")}\n</urlset>\n`;
 }
 
 // aggregates only, never names or single results; shown from 20 finishers
@@ -85,7 +120,7 @@ async function recap(p, lang, day, now) {
     publicRow(p, lang, W.dayOf(W.numberOf(day) - 1), now), publicRow(p, lang, W.dayOf(W.numberOf(day) + 1), now),
     publicRow(p, other, day, now), dayStats(p, row.id)]);
   const r = R.recapOf(row);
-  return P.recapPage({ lang, day, number: W.numberOf(day), topic: row.topic, difficulty: row.difficulty,
+  return P.recapPage({ lang, day, ...dates(row), number: W.numberOf(day), topic: row.topic, difficulty: row.difficulty,
     words: row.words.map((w) => ({ display: w.display, hint: w.hint })), intro: r.intro, notes: r.notes,
     grid: row.grid, paths: row.paths, stats, prev: prev && day > W.LAUNCH ? prev.dayk : null, next: next ? next.dayk : null, otherLang: alt ? day : null });
 }
@@ -96,6 +131,10 @@ async function handle(req, res, p, q, now = Date.now()) {
     const n = Number(slug);
     if (n < 1) return notFound(res, lang);
     return send(res, 301, "public, max-age=86400, s-maxage=86400", "", { location: P.recapUrl(lang, W.dayOf(n)) });
+  }
+  if (slug === "sitemap.xml" && lang === "en") {                  // /wordfinder/archive/sitemap.xml, both languages
+    res.status(200); res.setHeader("content-type", "application/xml; charset=utf-8"); res.setHeader("cache-control", LIVE);
+    return res.end(await sitemap(p, now));
   }
   if (slug === "index") {
     const page = q.page == null ? 1 : /^[1-9]\d{0,3}$/.test(String(q.page)) ? Number(q.page) : 0;
@@ -115,4 +154,4 @@ async function handle(req, res, p, q, now = Date.now()) {
   return notFound(res, lang);
 }
 
-module.exports = { handle, publicRow, listPublic, dayStats, recap, index, month, withPlaceholders };
+module.exports = { handle, sitemap, dates, publicRow, listPublic, dayStats, recap, index, month, withPlaceholders };

@@ -4,3 +4,4 @@ Allow: /
 Disallow: /api/
 
 Sitemap: https://www.letterlinx.com/sitemap.xml
+Sitemap: https://www.letterlinx.com/wordfinder/archive/sitemap.xml
