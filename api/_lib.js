@@ -76,6 +76,8 @@ create table if not exists wf_puzzles (
 );
 create unique index if not exists wf_puzzles_live_key on wf_puzzles (lang, day) where status = 'approved';
 alter table wf_puzzles add column if not exists notes jsonb;  -- problems found when Claude wrote it: { errors, warnings }
+-- the daily recap page shown once the day is over everywhere (api/_recap.js): { intro, notes: [6], approved, approvedAt, hidden }
+alter table wf_puzzles add column if not exists recap jsonb;
 create unique index if not exists wf_puzzles_draft_key on wf_puzzles (lang, day) where status = 'draft';
 create index if not exists wf_puzzles_backup_idx on wf_puzzles (lang, created_at) where status = 'backup';
 -- one ranked attempt per account (or per device for guests) per language per day; times come from the database clock
@@ -410,4 +412,4 @@ function readAddress(a) {
 }
 const addressText = (a) => a ? [a.street, a.line2, a.city + ", " + a.state + " " + a.zip].filter(Boolean).join("\n") : "";
 
-module.exports = { readSite, partnerSlug, makePublisher, route, body, sha, token, hashPassword, checkPassword, startSession, endSession, currentPlayer, profile, saveGames, EMAIL, clean, readAddress, addressText, STATES, modes, gameNumberUTC, MAIL_ON, sendMail, sendBatch, langOf, sendCode, useCode, notifySignup, isAdmin, isAdminEmail, adminProblem };
+module.exports = { db, schema, readSite, partnerSlug, makePublisher, route, body, sha, token, hashPassword, checkPassword, startSession, endSession, currentPlayer, profile, saveGames, EMAIL, clean, readAddress, addressText, STATES, modes, gameNumberUTC, MAIL_ON, sendMail, sendBatch, langOf, sendCode, useCode, notifySignup, isAdmin, isAdminEmail, adminProblem };

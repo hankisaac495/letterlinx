@@ -49,6 +49,8 @@ module.exports = L.route(async (req, res, p) => {
 
   if (q.action === "start") {
     if (play) return send(play);                             // one attempt: an existing game carries on
+    // the last 10 minutes before the date ends everywhere: no new games, so none is running when its recap goes public
+    if (!F.canStart(day)) return res.status(400).json({ error: "bad_day", today: new Date().toISOString().slice(0, 10) });
     let nick = null;
     if (!me && q.nickname) { const c = await F.checkNickname(p, q.nickname, lang); nick = c.nick || null; }
     await p.query(

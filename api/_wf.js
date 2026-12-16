@@ -2,6 +2,7 @@
 // The browser gets the board only after GO, and the words only once the puzzle is solved.
 const crypto = require("crypto");
 const W = require("../wordfinder.js");
+const R = require("./_recap.js");
 const SAMPLES = require("./_wf_samples.js");
 const L = require("./_lib.js");
 
@@ -12,11 +13,10 @@ const DEVICE = "llx_wfg";
 const MIN_MS = 5000;
 
 const utcToday = () => new Date().toISOString().slice(0, 10);
-// a player's local date may be a day either side of the UTC date, never further, and never before launch
-function dayOk(day) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day || "") || isNaN(Date.parse(day + "T00:00:00Z"))) return false;
-  return day >= W.LAUNCH && Math.abs(W.numberOf(day) - W.numberOf(utcToday())) <= 1;
-}
+// a date can be played only while it is someone's local date: from when it starts in UTC+14 until it ends in UTC-12.
+// Its recap (answers) goes public the moment that window closes, so it can't be played after (api/_recap.js).
+const dayOk = (day) => R.playable(day, Date.now());
+const canStart = (day) => R.canStart(day, Date.now());
 // any past day can be looked up on the leaderboard
 const pastOk = (day) => /^\d{4}-\d{2}-\d{2}$/.test(day || "") && !isNaN(Date.parse(day + "T00:00:00Z")) && day >= W.LAUNCH && W.numberOf(day) <= W.numberOf(utcToday()) + 1;
 
@@ -159,4 +159,4 @@ async function stats(p, lang, day, me, dev) {
     average: times.length ? Math.round(times.reduce((a, b) => a + b, 0) / times.length) : null, current, max, days: days.slice(-120) };
 }
 
-module.exports = { LIMIT, GAP, expire, storedWords, utcToday, MIN_MS, W, PEN, COLS, ROWS, COUNT, dayOk, pastOk, device, readDevice, puzzleFor, findPlay, playView, checkNickname, leaderboard, stats, PLAY };
+module.exports = { LIMIT, GAP, expire, storedWords, utcToday, MIN_MS, W, PEN, COLS, ROWS, COUNT, dayOk, canStart, pastOk, device, readDevice, puzzleFor, findPlay, playView, checkNickname, leaderboard, stats, PLAY };
