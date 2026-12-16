@@ -139,6 +139,7 @@ ${jsonld ? `<script type="application/ld+json">${JSON.stringify(jsonld)}</script
   <nav class="subnav" aria-label="Site pages">
     <div class="wrap">
       <a href="/learn/"${current ? ' aria-current="page"' : ""}>Learn</a>
+      <a href="/wordfinder/archive/">WordFinder Archive</a>
       <a href="/about/">About</a>
       <a href="/contact/">Contact</a>
       <a href="/privacy/">Privacy Policy</a>
@@ -155,6 +156,7 @@ ${body}
     <nav aria-label="Site">
       <a href="/">Play the game</a>
       <a href="/learn/">Learn</a>
+      <a href="/wordfinder/archive/">WordFinder Archive</a>
       <a href="/about/">About</a>
       <a href="/contact/">Contact</a>
       <a href="/privacy/">Privacy Policy</a>

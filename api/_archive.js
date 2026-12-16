@@ -2,6 +2,8 @@
 // (the Vercel plan's 12 functions are all in use) through the rewrites in vercel.json:
 //   /wordfinder/archive/2026-12-15    -> ?archive=2026-12-15&lang=en      (and /es/wordfinder/archive/… with lang=es)
 //   /wordfinder/archive/25            -> 301 to that puzzle's date
+//   /wordfinder/archive/              -> ?archive=index (the front page, ?page=2 and on for older puzzles)
+//   /wordfinder/archive/2026/12       -> ?archive=2026/12 (one month)
 // Anything not public (not released yet, hidden, notes not approved, a sample day, never existed) gets the same 404.
 const W = require("../wordfinder.js");
 const R = require("./_recap.js");
@@ -17,7 +19,8 @@ function withPlaceholders(row) {
   const r = R.recapOf(row), es = row.lang === "es";
   return { ...row, recap: { ...r, approved: true,
     intro: r.intro || (es ? "Texto provisional: aquí irá una breve introducción al tema." : "Placeholder: a short introduction to the topic goes here."),
-    notes: r.notes.map((n, i) => n || (es ? `Texto provisional: aquí irá una nota sobre la palabra ${row.words[i].display}.` : `Placeholder: a note about ${row.words[i].display} goes here.`)) } };
+    notes: r.notes.map((n, i) => { const w = row.words && row.words[i] ? " " + row.words[i].display : "";
+      return n || (es ? `Texto provisional: aquí irá una nota sobre la palabra${w}.` : `Placeholder: a note about the word${w} goes here.`); }) } };
 }
 
 const ROW = "select *, to_char(day, 'YYYY-MM-DD') as dayk from wf_puzzles where status = 'approved' and lang = $1 and day = $2";
@@ -26,6 +29,30 @@ async function publicRow(p, lang, day, now) {
   if (!R.isDay(day) || !R.released(day, now)) return null;
   const row = withPlaceholders((await p.query(ROW, [lang, day])).rows[0]);
   return row && R.isPublic(row, now) ? row : null;
+}
+
+// every public recap in one language, newest first, as { day, number, topic } (no words: lists only link to the pages)
+const LIST = `select id, lang, status, source, topic, recap, to_char(day, 'YYYY-MM-DD') as dayk from wf_puzzles
+  where status = 'approved' and lang = $1 and day >= $2 and day <= $3 order by day desc`;
+async function listPublic(p, lang, now) {
+  const latest = R.latestReleasedDay(now);
+  if (latest < W.LAUNCH) return [];
+  const rows = (await p.query(LIST, [lang, W.LAUNCH, latest])).rows;
+  return rows.map(withPlaceholders).filter((r) => R.isPublic(r, now)).map((r) => ({ day: r.dayk, number: W.numberOf(r.dayk), topic: r.topic }));
+}
+const PAGE = 60;                                                   // days per index page (about two months)
+const monthsOf = (items) => P.groupByMonth(items).map((g) => ({ ym: g.ym, count: g.items.length }));
+
+async function index(p, lang, page, now) {
+  const items = await listPublic(p, lang, now), pages = Math.max(1, Math.ceil(items.length / PAGE));
+  if (page < 1 || page > pages) return null;
+  return P.indexPage({ lang, items: items.slice((page - 1) * PAGE, page * PAGE), page, pages, months: monthsOf(items) });
+}
+async function month(p, lang, ym, now) {
+  const items = await listPublic(p, lang, now), months = monthsOf(items).map((m) => m.ym);
+  const i = months.indexOf(ym);
+  if (i < 0) return null;                                          // no public recap that month: the same 404 as anything else
+  return P.monthPage({ lang, ym, items: items.filter((it) => it.day.startsWith(ym)), prev: months[i + 1] || null, next: months[i - 1] || null });
 }
 
 // aggregates only, never names or single results; shown from 20 finishers
@@ -70,6 +97,17 @@ async function handle(req, res, p, q, now = Date.now()) {
     if (n < 1) return notFound(res, lang);
     return send(res, 301, "public, max-age=86400, s-maxage=86400", "", { location: P.recapUrl(lang, W.dayOf(n)) });
   }
+  if (slug === "index") {
+    const page = q.page == null ? 1 : /^[1-9]\d{0,3}$/.test(String(q.page)) ? Number(q.page) : 0;
+    if (String(q.page) === "1") return send(res, 301, "public, max-age=86400, s-maxage=86400", "", { location: P.indexUrl(lang, 1) });
+    const html = await index(p, lang, page, now);
+    return html ? send(res, 200, LIVE, html) : notFound(res, lang);
+  }
+  const ym = /^(\d{4})\/(\d{2})$/.exec(slug);                       // a month: /wordfinder/archive/2026/12
+  if (ym) {
+    const html = +ym[2] >= 1 && +ym[2] <= 12 ? await month(p, lang, ym[1] + "-" + ym[2], now) : null;
+    return html ? send(res, 200, LIVE, html) : notFound(res, lang);
+  }
   if (R.isDay(slug)) {
     const html = await recap(p, lang, slug, now);
     return html ? send(res, 200, LIVE, html) : notFound(res, lang);
@@ -77,4 +115,4 @@ async function handle(req, res, p, q, now = Date.now()) {
   return notFound(res, lang);
 }
 
-module.exports = { handle, publicRow, dayStats, recap, withPlaceholders };
+module.exports = { handle, publicRow, listPublic, dayStats, recap, index, month, withPlaceholders };

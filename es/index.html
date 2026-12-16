@@ -312,6 +312,8 @@ a.btn { display: block; text-align: center; text-decoration: none; }
 .wfwords strong { justify-self: start; background: var(--wfc); color: var(--wfi); border-radius: 8px; padding: 2px 10px; letter-spacing: .05em; font-weight: 900; }
 .wfwords span { grid-column: 2; color: var(--muted); font-size: .88rem; }
 .wfnext { color: var(--muted); font-weight: 700; }
+.wfarch, .wfarch a { color: var(--brand); font-weight: 800; }
+#wfDoneArch { margin: 0; }
 .wfhintlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .wfhintlist li { background: var(--surface); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
 .wfhintlist .lbl { font-size: .75rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
@@ -678,6 +680,7 @@ nav.locked button:not([aria-current="page"]) { opacity: .35; }
         <div class="gobelow" id="goBelow" hidden>
           <span id="wfStreak"></span><span id="wfNext"></span>
           <div class="seg langSeg" data-t-label="set.lang" aria-label="Idioma"></div>
+          <a class="wfarch" id="wfArchLink" href="/wordfinder/archive/" data-t="wf.archive">Retos anteriores y soluciones</a>
         </div>
         <div class="gobelow" id="prizeBelow" hidden><button class="prizebtn" id="goPrize" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 14v4M8 20h8"/></svg><span data-t="prize.button">Premio del mes</span></button></div>
         <button id="go" type="button" data-t="go">¡YA!</button>
@@ -705,6 +708,7 @@ nav.locked button:not([aria-current="page"]) { opacity: .35; }
         <div class="sharetext"><strong data-t="wf.shareTitle">Comparte tu tiempo</strong><span data-t="wf.shareText">¡Reta a un amigo a superarlo!</span></div>
         <button class="btn" id="wfShareBtn" type="button" data-t="share.button">Compartir</button>
       </div>
+      <p class="wfarch" id="wfDoneArch" hidden><a id="wfDoneArchLink" href="/wordfinder/archive/" data-t="wf.yesterday">Ver las soluciones de ayer</a></p>
       <p class="wfnext" id="wfDoneNext"></p>
     </div>
     <div id="results" hidden>
@@ -754,6 +758,7 @@ nav.locked button:not([aria-current="page"]) { opacity: .35; }
     <p class="buildno"><span data-t="set.build">Versión</span> <span id="buildNo"></span></p>
     <div class="sitelinks" role="navigation" data-t-label="links.label" aria-label="Más sobre Letra Linx">
       <a href="/learn/" data-t="links.learn">Guías (en inglés)</a>
+      <a href="/wordfinder/archive/" id="archLink" data-t="links.archive">Archivo de WordFinder</a>
       <a href="/about/" data-t="links.about">Acerca de</a>
       <a href="/contact/" data-t="links.contact">Contacto</a>
       <a href="/privacy/" data-t="links.privacy">Política de privacidad</a>
@@ -1108,7 +1113,7 @@ nav.locked button:not([aria-current="page"]) { opacity: .35; }
   /* ---------- game version ---------- */
   /* interface text follows the word language */
   // The build number shown on the Settings screen. Raise it by one (001.001 → 001.002) with every release to main.
-  const BUILD = "001.010";
+  const BUILD = "001.011";
   const t = (key, vars) => {
     let str = (window.LLX_I18N[mode.lang] || {})[key] ?? window.LLX_I18N.en[key] ?? key;
     for (const k in vars || {}) str = str.split("{" + k + "}").join(vars[k]);
@@ -1119,6 +1124,7 @@ nav.locked button:not([aria-current="page"]) { opacity: .35; }
     document.documentElement.lang = mode.lang; document.title = /\/wordfinder\/?$/.test(location.pathname) ? t("wf.pageTitle") : t("app.title");
     document.querySelectorAll("[data-t]").forEach((el) => { el.textContent = t(el.dataset.t); });
     document.querySelectorAll("[data-t-label]").forEach((el) => { el.setAttribute("aria-label", t(el.dataset.tLabel)); });
+    $("archLink").href = (mode.lang === "es" ? "/es" : "") + "/wordfinder/archive/";
     $("restartBtn").title = t("hud.restart");
     $("tourDrag").textContent = t("tour.dragText", { n: mode.minLength });
     buildHero();
@@ -1804,7 +1810,9 @@ nav.locked button:not([aria-current="page"]) { opacity: .35; }
     }
     if (d.play) { wf.play = d.play; wf.clock0 = Date.now() - d.play.elapsed; wf.hintAt = Date.now() + (d.play.hintWait || 0); }
     if (d.hintWait) wf.hintAt = Date.now() + d.hintWait;
+    if ("recapDay" in d) wf.recapDay = d.recapDay;
   }
+  const wfArchiveUrl = (day) => (wfLang() === "es" ? "/es" : "") + "/wordfinder/archive/" + (day || "");
 
   // entering WordFinder (or returning to it): start screen, an in-progress game, or the finished result
   function wfEnter() {
@@ -1990,6 +1998,8 @@ nav.locked button:not([aria-current="page"]) { opacity: .35; }
     pl.found.forEach((f, n) => add(f.i, n));
     pl.words.forEach((w, i) => { if (!pl.found.some((f) => f.i === i)) add(i, -1); });
     $("wfDoneNext").textContent = t("wf.next", { time: untilMidnight() });
+    $("wfDoneArch").hidden = !wf.recapDay;                       // the server says whether yesterday's recap is public yet
+    if (wf.recapDay) $("wfDoneArchLink").href = wfArchiveUrl(wf.recapDay);
     $("wfShareBtn").textContent = t("share.button");
     wfRenderBoard(); paint();
   }
@@ -2129,6 +2139,7 @@ nav.locked button:not([aria-current="page"]) { opacity: .35; }
     $("goSub").textContent = "#" + wf.num + " • " + keyDate(wf.day).toLocaleDateString(mode.lang, { month: "long", day: "numeric", year: "numeric" });
     $("goTopic").textContent = wf.topic;
     $("wfStreak").textContent = t("wf.streak", { n: wfStreak() });
+    $("wfArchLink").href = wfArchiveUrl();
     const found = pl ? pl.found.length : 0;
     $("bar").firstElementChild.style.transform = "scaleX(" + (pl ? found / WF_COUNT : 1) + ")";
     const chips = $("wfChips"), sig = wf.lang + wf.day + ":" + found;

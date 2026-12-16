@@ -49,6 +49,16 @@
       "source": "/embed",
       "destination": "/embed/",
       "permanent": true
+    },
+    {
+      "source": "/wordfinder/archive",
+      "destination": "/wordfinder/archive/",
+      "permanent": true
+    },
+    {
+      "source": "/es/wordfinder/archive",
+      "destination": "/es/wordfinder/archive/",
+      "permanent": true
     }
   ],
   "crons": [
@@ -66,6 +76,22 @@
     }
   },
   "rewrites": [
+    {
+      "source": "/wordfinder/archive/",
+      "destination": "/api/wordfinder?archive=index&lang=en"
+    },
+    {
+      "source": "/es/wordfinder/archive/",
+      "destination": "/api/wordfinder?archive=index&lang=es"
+    },
+    {
+      "source": "/wordfinder/archive/:y/:m",
+      "destination": "/api/wordfinder?archive=:y/:m&lang=en"
+    },
+    {
+      "source": "/es/wordfinder/archive/:y/:m",
+      "destination": "/api/wordfinder?archive=:y/:m&lang=es"
+    },
     {
       "source": "/wordfinder/archive/:slug",
       "destination": "/api/wordfinder?archive=:slug&lang=en"

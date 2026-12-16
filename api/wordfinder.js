@@ -42,6 +42,11 @@ module.exports = L.route(async (req, res, p) => {
       out.leaderboard = await F.leaderboard(p, lang, day, 10, play);
       out.stats = await F.stats(p, lang, day, me, F.device(req, res, false));
     } else if (!play) out.stats = await F.stats(p, lang, day, me, F.device(req, res, false));
+    // the end screen's "See yesterday's answers": only once that recap is public (the server's clock decides)
+    if (play && play.finished_at) {
+      const y = F.W.dayOf(F.W.numberOf(day) - 1);
+      out.recapDay = (await A.publicRow(p, lang, y, Date.now())) ? y : null;
+    }
     return res.status(200).json(out);
   };
 

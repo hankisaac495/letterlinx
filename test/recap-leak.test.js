@@ -107,3 +107,71 @@ test("the recap page never mixes languages and escapes what it prints", () => {
   assert.ok(html.includes("Países &lt;b&gt;") && html.includes("Intro &amp; más"));
   for (const w of s.words) assert.ok(html.includes(w.display || w.word));
 });
+
+// ---- phase 4: the archive index and month pages ----
+// a pool holding `n` days of puzzles ending on `last`, the newest of them `unpublished` in various ways
+function listPool(last, n, tweak = () => {}) {
+  const rows = [];
+  for (let k = 0; k < n; k++) {
+    const day = W.dayOf(W.numberOf(last) - k);
+    if (day < W.LAUNCH) break;
+    const row = { id: k, lang: "en", status: "approved", source: "ai", topic: "Topic " + day, dayk: day,
+      recap: { intro: "i", notes: ["1", "2", "3", "4", "5", "6"], approved: true } };
+    tweak(row);
+    rows.push(row);
+  }
+  return { query: async (sql, args) => /order by day desc/.test(sql) ? { rows: rows.filter((r) => r.lang === args[0] && r.dayk >= args[1] && r.dayk <= args[2]) } : { rows: [] } };
+}
+async function page(pool, slug, now, extra = {}) { const res = fakeRes(); await A.handle({ method: "GET" }, res, pool, { archive: slug, lang: "en", ...extra }, now); return res; }
+
+test("the index lists only public recaps, never an unreleased, hidden, unapproved or sample day", async () => {
+  const now = Date.parse("2026-12-16T13:00:00Z");                 // 12-15 released an hour ago, 12-16 still being played
+  const pool = listPool("2026-12-17", 30, (r) => {
+    if (r.dayk === "2026-12-14") r.recap.hidden = true;
+    if (r.dayk === "2026-12-13") r.recap.approved = false;
+    if (r.dayk === "2026-12-12") r.source = "sample";
+    if (r.dayk === "2026-12-11") r.recap.notes[5] = "";
+  });
+  const res = await page(pool, "index", now);
+  assert.equal(res.code, 200);
+  for (const d of ["2026-12-17", "2026-12-16", "2026-12-14", "2026-12-13", "2026-12-12", "2026-12-11"]) assert.ok(!res.body.includes(d), d + " listed");
+  for (const d of ["2026-12-15", "2026-12-10"]) assert.ok(res.body.includes(d), d + " missing");
+  const month = await page(pool, "2026/12", now);
+  assert.equal(month.code, 200);
+  assert.ok(!month.body.includes("2026-12-16") && month.body.includes("2026-12-15"));
+  assert.ok(!/<script[^>]*\bsrc=/i.test(res.body + month.body));
+});
+
+test("the index pages through every recap, newest first, and months link to their neighbours", async () => {
+  const now = Date.parse("2027-03-10T13:00:00Z"), latest = "2027-03-09";
+  const pool = listPool(latest, 1000);
+  const total = W.numberOf(latest);                                 // every day since launch
+  const pages = Math.ceil(total / 60);
+  let seen = [];
+  for (let n = 1; n <= pages; n++) {
+    const res = await page(pool, "index", now, n > 1 ? { page: String(n) } : {});
+    assert.equal(res.code, 200, "page " + n);
+    seen = seen.concat([...res.body.matchAll(/<time datetime="([\d-]+)"/g)].map((m) => m[1]));
+    if (n < pages) assert.ok(res.body.includes(`?page=${n + 1}" rel="next"`));
+    if (n > 1) assert.ok(res.body.includes('rel="prev"'));
+  }
+  assert.equal(seen.length, total);
+  assert.deepEqual(seen, [...seen].sort().reverse());
+  assert.equal(seen[0], latest);
+  assert.equal(seen[seen.length - 1], W.LAUNCH);
+  assert.equal((await page(pool, "index", now, { page: String(pages + 1) })).code, 404);
+  assert.equal((await page(pool, "index", now, { page: "0" })).code, 404);
+  assert.equal((await page(pool, "index", now, { page: "x" })).code, 404);
+  assert.equal((await page(pool, "index", now, { page: "1" })).code, 301);
+  const jan = await page(pool, "2027/01", now);
+  assert.equal(jan.code, 200);
+  assert.ok(jan.body.includes('href="/wordfinder/archive/2026/12" rel="prev"') && jan.body.includes('href="/wordfinder/archive/2027/02" rel="next"'));
+  assert.equal([...jan.body.matchAll(/<time datetime=/g)].length, 31);
+  for (const bad of ["2027/04", "2027/13", "2027/00", "2020/01"]) assert.equal((await page(pool, bad, now)).code, 404, bad);
+});
+
+test("before any recap is public the index says so and is kept out of search", async () => {
+  const res = await page(listPool("2026-12-17", 3), "index", Date.parse("2026-12-16T13:00:00Z") - 7 * 86400000);
+  assert.equal(res.code, 200);
+  assert.ok(res.body.includes('name="robots" content="noindex"'));
+});

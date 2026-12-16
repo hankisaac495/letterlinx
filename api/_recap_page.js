@@ -21,6 +21,12 @@ const T = {
     notFound: "Page not found", notFoundText: "We couldn't find that page. Past puzzles appear in the archive the day after they're played everywhere.",
     nav: { play: "Play the game", learn: "Learn", about: "About", contact: "Contact", privacy: "Privacy Policy", prizes: "Prizes", publishers: "Publishers", archive: "WordFinder Archive", donate: "Donate", playNow: "Play Now" },
     gp: "Get it on Google Play", home: "LetterLinx home",
+    indexTitle: "Linx WordFinder Archive: past puzzles and answers",
+    indexLead: "Every past Linx WordFinder puzzle with its six words, hints and a short note on each word. A day's answers appear here once it has finished everywhere in the world.",
+    empty: "The first recaps will appear here soon. Come back after today's puzzle has finished everywhere.",
+    months: "Browse by month", newer: "Newer puzzles", older: "Older puzzles", pageOf: (n, m) => `Page ${n} of ${m}`,
+    monthLead: (m) => `Every Linx WordFinder puzzle from ${m}, with its answers, hints and notes.`,
+    prevMonth: "Previous month", nextMonth: "Next month", count: (n) => n === 1 ? "1 puzzle" : n + " puzzles",
   },
   es: {
     locale: "es-ES", game: "Linx WordFinder", num: (n) => "n.º " + n, archive: "Archivo de Linx WordFinder",
@@ -33,11 +39,21 @@ const T = {
     notFound: "Página no encontrada", notFoundText: "No encontramos esa página. Los retos anteriores aparecen en el archivo el día después de jugarse en todo el mundo.",
     nav: { play: "Jugar", learn: "Aprende", about: "Quiénes somos", contact: "Contacto", privacy: "Privacidad", prizes: "Premios", publishers: "Editores", archive: "Archivo de WordFinder", donate: "Donar", playNow: "Jugar" },
     gp: "Disponible en Google Play", home: "Inicio de LetterLinx",
+    indexTitle: "Archivo de Linx WordFinder: retos anteriores y soluciones",
+    indexLead: "Todos los retos anteriores de Linx WordFinder con sus seis palabras, sus pistas y una breve nota sobre cada palabra. Las soluciones de un día aparecen aquí cuando ese día ha terminado en todo el mundo.",
+    empty: "Las primeras soluciones aparecerán aquí pronto. Vuelve cuando el reto de hoy haya terminado en todo el mundo.",
+    months: "Por meses", newer: "Retos más recientes", older: "Retos más antiguos", pageOf: (n, m) => `Página ${n} de ${m}`,
+    monthLead: (m) => `Todos los retos de Linx WordFinder de ${m}, con sus soluciones, pistas y notas.`,
+    prevMonth: "Mes anterior", nextMonth: "Mes siguiente", count: (n) => n === 1 ? "1 reto" : n + " retos",
   },
 };
 const tr = (lang) => T[lang === "es" ? "es" : "en"];
 const base = (lang) => (lang === "es" ? "/es" : "") + "/wordfinder/archive";
 const recapUrl = (lang, day) => base(lang) + "/" + day;
+const monthUrl = (lang, ym) => base(lang) + "/" + ym.replace("-", "/");        // "2026-12" -> /wordfinder/archive/2026/12
+const indexUrl = (lang, page) => base(lang) + "/" + (page > 1 ? "?page=" + page : "");
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const fmtMonth = (lang, ym) => cap(new Date(ym + "-15T12:00:00Z").toLocaleDateString(tr(lang).locale, { month: "long", year: "numeric", timeZone: "UTC" }));
 const fmtDate = (lang, day) => new Date(day + "T12:00:00Z").toLocaleDateString(tr(lang).locale, { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
 const fmtTime = (ms) => { const s = Math.round(ms / 1000); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
 const listText = (lang, words) => { const w = words.map((x) => x.display); return w.slice(0, -1).join(", ") + (lang === "es" ? " y " : " and ") + w[w.length - 1]; };
@@ -84,12 +100,20 @@ svg.board { width: 100%; max-width: 330px; height: auto; --tile: var(--surface);
 .stats dd { margin: 0; font-size: 1.4rem; font-weight: 900; }
 .pager { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 26px 0 8px; }
 .links { list-style: none; padding: 0; display: grid; gap: 6px; }
+.pager .meta { align-self: center; color: var(--muted); }
+.daylist { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.daylist li { background: var(--surface); border-radius: 12px; padding: 10px 14px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; align-items: baseline; }
+.daylist a { font-weight: 800; }
+.daylist .dn { color: var(--muted); }
+.daylist time { color: var(--muted); font-size: .92rem; }
+.months { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px 16px; }
+.months .meta { color: var(--muted); font-size: .9rem; }
 .adslot { display: none; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 `;
 
 /* the page around the content: the site's header and footer, in the page's language */
-function shell({ lang, title, description, url, body, head = "", status }) {
+function shell({ lang, title, description, url, body, head = "", status, noindex }) {
   const t = tr(lang), n = t.nav;
   return `<!doctype html>
 <html lang="${lang}">
@@ -97,7 +121,7 @@ function shell({ lang, title, description, url, body, head = "", status }) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(title)}</title>
-${description ? `<meta name="description" content="${esc(description)}">\n` : ""}${status === 404 ? '<meta name="robots" content="noindex">\n' : ""}${url ? `<link rel="canonical" href="${SITE}${url}">\n` : ""}${head}<meta name="theme-color" content="#0C6B7A">
+${description ? `<meta name="description" content="${esc(description)}">\n` : ""}${status === 404 || noindex ? '<meta name="robots" content="noindex">\n' : ""}${url ? `<link rel="canonical" href="${SITE}${url}">\n` : ""}${head}<meta name="theme-color" content="#0C6B7A">
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -198,6 +222,70 @@ ${st}
   return shell({ lang: d.lang, title: `${t.game} ${t.num(d.number)}: ${d.topic} (${date}) | LetterLinx`, url: recapUrl(d.lang, d.day), body });
 }
 
+/* a list of days, newest first: "#23 · Sea creatures" with the date */
+function dayList(lang, items) {
+  const t = tr(lang);
+  return `<ul class="daylist">
+${items.map((it) => `  <li><a href="${recapUrl(lang, it.day)}"><span class="dn">${esc(t.num(it.number))}</span> <span class="dt">${esc(it.topic)}</span></a> <time datetime="${it.day}">${esc(fmtDate(lang, it.day))}</time></li>`).join("\n")}
+</ul>`;
+}
+const groupByMonth = (items) => items.reduce((acc, it) => {
+  const ym = it.day.slice(0, 7), last = acc[acc.length - 1];
+  if (last && last.ym === ym) last.items.push(it); else acc.push({ ym, items: [it] });
+  return acc;
+}, []);
+
+/* the archive's front page. d = { lang, items: [{ day, number, topic }] (this page, newest first), page, pages,
+   months: [{ ym, count }] (every month with a public recap, newest first) } */
+function indexPage(d) {
+  const t = tr(d.lang), other = d.lang === "es" ? "en" : "es";
+  const groups = groupByMonth(d.items).map((g) => `<section class="month">
+<h2><a href="${monthUrl(d.lang, g.ym)}">${esc(fmtMonth(d.lang, g.ym))}</a></h2>
+${dayList(d.lang, g.items)}
+</section>`).join("\n");
+  const pager = d.pages > 1 ? `<nav class="pager" aria-label="${esc(t.pageOf(d.page, d.pages))}">
+  ${d.page > 1 ? `<a href="${indexUrl(d.lang, d.page - 1)}" rel="prev">← ${esc(t.newer)}</a>` : "<span></span>"}
+  <span class="meta">${esc(t.pageOf(d.page, d.pages))}</span>
+  ${d.page < d.pages ? `<a href="${indexUrl(d.lang, d.page + 1)}" rel="next">${esc(t.older)} →</a>` : "<span></span>"}
+</nav>` : "";
+  const months = d.months.length ? `<h2>${esc(t.months)}</h2>
+<ul class="months">
+${d.months.map((m) => `  <li><a href="${monthUrl(d.lang, m.ym)}">${esc(fmtMonth(d.lang, m.ym))}</a> <span class="meta">${esc(t.count(m.count))}</span></li>`).join("\n")}
+</ul>` : "";
+  const body = `<h1>${esc(t.archive)}</h1>
+<p class="lead">${esc(t.indexLead)}</p>
+<div class="adslot" data-slot="index-top"></div>
+${d.items.length ? groups : `<p>${esc(t.empty)}</p>`}
+${pager}
+${months}
+<ul class="links">
+  <li><a href="${d.lang === "es" ? "/es/wordfinder/" : "/wordfinder/"}">${esc(t.today)}</a></li>
+  <li><a href="${base(other)}/" hreflang="${other}" lang="${other}">${esc(t.other)}</a></li>
+  <li><a href="/learn/wordfinder/">${esc(t.learn)}</a></li>
+</ul>`;
+  const title = (d.page > 1 ? t.pageOf(d.page, d.pages) + " · " : "") + t.indexTitle + " | LetterLinx";
+  return shell({ lang: d.lang, title, url: indexUrl(d.lang, d.page), body, noindex: !d.items.length });
+}
+
+/* one month. d = { lang, ym: "2026-12", items (newest first), prev, next: "YYYY-MM" | null (months with public recaps) } */
+function monthPage(d) {
+  const t = tr(d.lang), m = fmtMonth(d.lang, d.ym);
+  const body = `<p class="eyebrow"><a href="${base(d.lang)}/">${esc(t.archive)}</a></p>
+<h1>${esc(t.game)} · ${esc(m)}</h1>
+<p class="lead">${esc(t.monthLead(m))}</p>
+<div class="adslot" data-slot="month-top"></div>
+${dayList(d.lang, d.items)}
+<nav class="pager" aria-label="${d.lang === "es" ? "Meses" : "Months"}">
+  ${d.prev ? `<a href="${monthUrl(d.lang, d.prev)}" rel="prev">← ${esc(t.prevMonth)}</a>` : "<span></span>"}
+  ${d.next ? `<a href="${monthUrl(d.lang, d.next)}" rel="next">${esc(t.nextMonth)} →</a>` : "<span></span>"}
+</nav>
+<ul class="links">
+  <li><a href="${base(d.lang)}/">${esc(t.index)}</a></li>
+  <li><a href="${d.lang === "es" ? "/es/wordfinder/" : "/wordfinder/"}">${esc(t.today)}</a></li>
+</ul>`;
+  return shell({ lang: d.lang, title: `${t.game} · ${m} | LetterLinx`, url: monthUrl(d.lang, d.ym), body });
+}
+
 // the same page for every archive address that isn't public (unreleased, hidden, unapproved, never existed), so a 404
 // says nothing about whether a puzzle exists
 function notFoundPage(lang) {
@@ -207,4 +295,4 @@ function notFoundPage(lang) {
 <ul class="links"><li><a href="${lang === "es" ? "/es/wordfinder/" : "/wordfinder/"}">${esc(t.today)}</a></li><li><a href="${base(lang)}/">${esc(t.index)}</a></li></ul>` });
 }
 
-module.exports = { SITE, COLORS, INKS, T, tr, esc, base, recapUrl, fmtDate, fmtTime, boardSvg, shell, recapPage, notFoundPage };
+module.exports = { SITE, COLORS, INKS, T, tr, esc, base, recapUrl, monthUrl, indexUrl, fmtMonth, groupByMonth, indexPage, monthPage, fmtDate, fmtTime, boardSvg, shell, recapPage, notFoundPage };
