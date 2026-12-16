@@ -7,12 +7,16 @@
 // POST /api/wordfinder { action: "nickname", lang, day, nickname } -> puts a guest's finished game on the leaderboard
 // POST /api/wordfinder { action: "surrender", lang, day }         -> gives up: the game ends and the answers are shown
 // POST /api/wordfinder { action: "timeout", lang, day }           -> asks the server to end a game whose 10 minutes are up
+// GET  /api/wordfinder?archive=…&lang=en                    -> the recap archive's HTML pages (api/_archive.js)
 const L = require("./_lib.js");
 const F = require("./_wf.js");
+const A = require("./_archive.js");
 
 module.exports = L.route(async (req, res, p) => {
   const q = req.method === "GET" ? req.query || {} : L.body(req);
   const lang = L.langOf(q.lang), day = String(q.day || "");
+  // the public recap archive (/wordfinder/archive/…), rewritten here by vercel.json: HTML pages, no sign-in needed
+  if (req.method === "GET" && q.archive != null) return A.handle(req, res, p, q);
   const me = await L.currentPlayer(req, p);
 
   if (req.method === "GET" && q.lb) {

@@ -64,5 +64,15 @@
     "api/wf-admin.js": {
       "maxDuration": 60
     }
-  }
+  },
+  "rewrites": [
+    {
+      "source": "/wordfinder/archive/:slug",
+      "destination": "/api/wordfinder?archive=:slug&lang=en"
+    },
+    {
+      "source": "/es/wordfinder/archive/:slug",
+      "destination": "/api/wordfinder?archive=:slug&lang=es"
+    }
+  ]
 }

@@ -4,8 +4,23 @@ const http = require("http"), fs = require("fs"), path = require("path");
 const PORT = process.env.PORT || 3000;
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".xml": "application/xml", ".txt": "text/plain; charset=utf-8", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json" };
 
+// like the rewrites in vercel.json (":name" matches one path segment)
+const REWRITES = (JSON.parse(fs.readFileSync(path.join(__dirname, "vercel.json"), "utf8")).rewrites || []).map((r) => {
+  const names = []; const re = new RegExp("^" + r.source.replace(/:(\w+)/g, (m, n) => { names.push(n); return "([^/]+)"; }) + "/?$");
+  return { re, names, dest: r.destination };
+});
+function rewrite(url) {
+  for (const r of REWRITES) {
+    const m = r.re.exec(url.pathname); if (!m) continue;
+    let d = r.dest; r.names.forEach((n, i) => { d = d.split(":" + n).join(encodeURIComponent(m[i + 1])); });
+    const to = new URL(d, "http://localhost"); url.searchParams.forEach((v, k) => { if (!to.searchParams.has(k)) to.searchParams.set(k, v); });
+    return to;
+  }
+  return url;
+}
+
 http.createServer(async (req, res) => {
-  const url = new URL(req.url, "http://localhost");
+  const url = rewrite(new URL(req.url, "http://localhost"));
   if (url.pathname.startsWith("/api/")) {
     const file = path.join(__dirname, "api", path.basename(url.pathname) + ".js");
     if (path.basename(file).startsWith("_") || !fs.existsSync(file)) { res.statusCode = 404; return res.end("not found"); }
