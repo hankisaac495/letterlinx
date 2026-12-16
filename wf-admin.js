@@ -88,6 +88,20 @@
 .wfa-col .acts { display: flex; gap: 8px; flex-wrap: wrap; }
 .btn.small.solid { background: var(--brand); color: var(--surface); }
 .btn.small.ok { background: var(--good); color: var(--on-state, #fff); }
+.wfa-recap { border-top: 1.5px solid var(--line); padding-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+.wfa-recap h4 { margin: 0; font-size: .95rem; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.wfa-recap textarea { width: 100%; box-sizing: border-box; border: 1.5px solid var(--line); border-radius: 10px; padding: 8px 10px; font: inherit; font-size: .88rem; background: var(--surface); color: var(--ink); resize: vertical; }
+.wfa-recap .rl { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: .82rem; font-weight: 700; }
+.wfa-recap .rl .cnt { color: var(--muted); font-weight: 600; } .wfa-recap .rl .cnt.off { color: #b26b00; }
+.wfa-recap ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.wfa-recap ol li { padding-left: 10px; border-left: 5px solid var(--wfc); }
+.wfa-recap .stale { color: var(--bad); font-size: .8rem; font-weight: 700; margin: 2px 0 0; }
+.wfa-rq { background: var(--surface); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; font-size: .9rem; }
+.wfa-rq ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 300px; overflow-y: auto; }
+.wfa-rq li { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.wfa-rq li .t { flex: 1; min-width: 10em; }
+.wfa-rq .counts { font-weight: 700; }
+.wfa-rq details summary { cursor: pointer; font-weight: 700; }
 `;
 
   window.LLX_WF_ADMIN = function (box, ctx) {
@@ -95,6 +109,7 @@
     const call = ctx.call;
     let data = null, month = null, swap = null, msgText = "", msgCls = "", editor = null;
     let gen = null;   // a month being written by Claude: { month, phase, list: [{ day, en, es, difficulty, state, note }], stop }
+    let recaps = null, fill = null;   // the archive review queue, and a "write missing notes" run: { list, done, failed, stop, phase }
 
     const root = el("div", "wfa");
     box.textContent = ""; box.appendChild(root);
@@ -105,6 +120,8 @@
         const r = await call("/api/wf-admin?month=" + (month || ""), "GET");
         if (!r.ok) { data = null; say(r.status === 403 ? "This account doesn't have admin access." : "Couldn't load the puzzles. Try again.", "err"); return; }
         data = r.data; month = data.month;
+        const q = await call("/api/wf-admin?recaps=1", "GET");
+        recaps = q.ok ? q.data : null;
       } catch (e) { say("Can't reach the server. Check your connection and try again.", "err"); return; }
       render();
     }
@@ -224,6 +241,70 @@
         li.appendChild(acts); list.appendChild(li);
       });
       root.appendChild(list);
+      root.appendChild(drawQueue());
+    }
+
+    /* ---------- the archive: recaps waiting for notes or review ---------- */
+    const recapWord = { none: "needs notes", written: "waiting for review", approved: "published", hidden: "hidden" };
+    function openRecapDay(day) {
+      const ids = {};
+      recaps.past.concat(recaps.comingWithoutNotes).filter((x) => x.day === day).forEach((x) => { ids[x.lang] = x.id; });
+      openEditor({ day, ids, langs: Object.keys(ids) });
+    }
+    function queueList(items) {
+      const ul = el("ul");
+      items.forEach((x) => {
+        const li = el("li");
+        li.append(el("span", "t", shortDay(x.day) + " · #" + x.number + " · " + LANGS[x.lang] + " · " + x.topic), el("span", "tag", recapWord[x.recap]));
+        li.appendChild(btn("Open", "", () => openRecapDay(x.day)));
+        ul.appendChild(li);
+      });
+      return ul;
+    }
+    function drawQueue() {
+      const box = el("div", "wfa-rq");
+      const h = el("div", "adminhead"); h.appendChild(el("h3", null, "Archive recaps")); box.appendChild(h);
+      if (!recaps) { box.appendChild(el("p", "note", "Couldn't load the archive recaps.")); return box; }
+      box.appendChild(el("p", "note", "Each past puzzle gets a public page the day after it's played (12:00 UTC), once its intro and six notes are written and approved. Approving a puzzle approves its notes too; puzzles that went live without notes wait here."));
+      const c = recaps.counts;
+      box.appendChild(el("p", "counts", "Published " + c.published + " · Waiting for review " + c.review + " · Need notes " + c.missing + " · Hidden " + c.hidden));
+      const missing = recaps.past.filter((x) => x.recap === "none").concat(recaps.comingWithoutNotes);
+      if (recaps.comingWithoutNotes.length) box.appendChild(el("p", "note", recaps.comingWithoutNotes.length + " approved upcoming puzzle" + (recaps.comingWithoutNotes.length === 1 ? " has" : "s have") + " no notes yet; " + (recaps.comingWithoutNotes.length === 1 ? "its recap" : "their recaps") + " will wait here for review after release."));
+      if (fill) {
+        box.appendChild(el("strong", null, fill.phase === "running" ? "Writing notes: " + fill.done + " of " + fill.list.length + "…"
+          : (fill.phase === "stopped" ? "Stopped. " : "Done. ") + fill.done + " written" + (fill.failed ? ", " + fill.failed + " failed" + (fill.error ? " (" + fill.error + ")" : "") : "") + ". Review them below."));
+        box.appendChild(fill.phase === "running" ? btn("Stop", "", () => { fill.stop = true; }) : btn("Close", "", () => { fill = null; render(); }));
+      } else if (missing.length) {
+        const b = btn("✨ Write missing notes with Claude (" + missing.length + ")", "solid", () => fillNotes(missing));
+        b.disabled = !recaps.ai; if (!recaps.ai) b.title = "Add ANTHROPIC_API_KEY in Vercel to use Claude.";
+        box.appendChild(b);
+      }
+      const review = recaps.past.filter((x) => x.recap === "written"), none = recaps.past.filter((x) => x.recap === "none");
+      if (review.length) { box.appendChild(el("strong", null, "Waiting for review")); box.appendChild(queueList(review)); }
+      if (none.length) { box.appendChild(el("strong", null, "Need notes")); box.appendChild(queueList(none)); }
+      const pub = recaps.past.filter((x) => x.recap === "approved" || x.recap === "hidden");
+      if (pub.length) {
+        const d = el("details"); d.appendChild(el("summary", null, "Published and hidden (" + pub.length + ")")); d.appendChild(queueList(pub)); box.appendChild(d);
+      }
+      if (!review.length && !none.length) box.appendChild(el("p", "note", "Nothing waiting."));
+      return box;
+    }
+    // Claude drafts the notes for each puzzle listed, one language per request, two at a time; nothing is published
+    async function fillNotes(list) {
+      const f = fill = { list, done: 0, failed: 0, stop: false, phase: "running" };
+      render();
+      let next = 0;
+      const worker = async () => {
+        while (next < f.list.length && !f.stop) {
+          const x = f.list[next++];
+          const r = await aiPost({ action: "ai_recap", id: x.id, save: true });
+          if (r) f.done++; else { f.failed++; f.error = msgText; msgText = ""; }
+          if (fill === f) render();
+        }
+      };
+      await Promise.all([worker(), worker()]);
+      f.phase = f.stop ? "stopped" : "done";
+      if (fill === f) load();
     }
 
     async function post(body) {
@@ -251,7 +332,7 @@
         return box;
       }
       if (!gen || gen.month !== data.month) {
-        box.appendChild(el("p", "note", "Claude writes draft puzzles (both languages) for every empty day of " + name + " from today on, avoiding topics used in the last 90 days. About 10 cents a day. Nothing goes live until you approve it."));
+        box.appendChild(el("p", "note", "Claude writes draft puzzles (both languages) for every empty day of " + name + " from today on, avoiding topics used in the last 90 days, then each language's archive intro and notes. About 10 cents a day for the puzzle, plus a little more for the notes. Nothing goes live until you approve it."));
         box.appendChild(btn("Write " + name + " with Claude", "solid", startGen));
         return box;
       }
@@ -304,6 +385,15 @@
           x.en = (r.en.puzzle && r.en.puzzle.topic) || x.en; x.es = (r.es.puzzle && r.es.puzzle.topic) || x.es;
           x.state = r.en.ok && r.es.ok ? "ok" : "problems";
           if (x.state === "problems") x.note = [...r.en.errors, ...r.es.errors][0];
+          // then the archive intro and notes: a separate request for each language, both at once
+          const ids = ["en", "es"].map((l) => r[l].id).filter(Boolean);
+          if (ids.length && x.state === "ok" && !g.stop) {
+            x.note = "writing notes…"; render();
+            const notes = await Promise.all(ids.map((id) => aiPost({ action: "ai_recap", id, save: true })));
+            const failed = notes.filter((n) => !n).length;
+            x.note = failed ? "notes not written (" + (msgText || "error") + "); add them in the editor" : "";
+            if (failed) { x.state = "problems"; msgText = ""; }
+          }
         }
         render();
       }
@@ -335,21 +425,25 @@
     }
     async function openEditor(opts) {
       editor = { day: opts.day || null, pool: !!opts.pool, cols: {} };
-      const langs = opts.pool && opts.ids ? Object.keys(opts.ids) : ["en", "es"];
+      const langs = opts.langs && opts.langs.length ? opts.langs : opts.pool && opts.ids ? Object.keys(opts.ids) : ["en", "es"];
       for (const lang of langs) {
         let pz = null;
         const id = opts.ids && opts.ids[lang];
         if (id) { try { const r = await call("/api/wf-admin?id=" + id, "GET"); if (r.ok) pz = r.data; } catch (e) {} }
-        editor.cols[lang] = {
-          lang, pz, dirty: false, msg: "", msgCls: "",
-          form: pz ? { topic: pz.topic, difficulty: pz.difficulty, words: pz.words.map((w) => ({ ...w })), seed: pz.seed }
-            : { topic: "", difficulty: "medium", words: Array.from({ length: W.LIMITS.words }, () => ({ word: "", hint: "" })), seed: newSeed() },
-        };
+        editor.cols[lang] = { lang, pz, dirty: false, notesDirty: false, msg: "", msgCls: "", form: formOf(pz) };
       }
       drawEditor();
     }
+    function formOf(pz) {
+      const f = pz ? { topic: pz.topic, difficulty: pz.difficulty, words: pz.words.map((w) => ({ ...w })), seed: pz.seed }
+        : { topic: "", difficulty: "medium", words: Array.from({ length: W.LIMITS.words }, () => ({ word: "", hint: "" })), seed: newSeed() };
+      const rt = pz && pz.recapText;
+      f.intro = rt ? rt.intro : ""; f.notes = rt ? rt.notes.slice() : Array(W.LIMITS.words).fill("");
+      f.noteFor = f.words.map((w) => w.word);        // the word each note was written for
+      return f;
+    }
     function closeEditor() {
-      if (editor && Object.values(editor.cols).some((c) => c.dirty) && !confirm("Close without saving your changes?")) return;
+      if (editor && Object.values(editor.cols).some((c) => c.dirty || c.notesDirty) && !confirm("Close without saving your changes?")) return;
       editor = null; overlay.hidden = true; load();
     }
 
@@ -394,7 +488,7 @@
         const x = r[c.lang];
         c.form.topic = x.puzzle.topic; c.form.words = x.puzzle.words.slice(0, 6);
         while (c.form.words.length < 6) c.form.words.push({ word: "", hint: "" });
-        c.form.seed = x.seed; c.dirty = true; c.msg = ""; 
+        c.form.seed = x.seed; c.dirty = true; c.msg = "";
       }
       ed.aiMsg = "Claude's suggestion is filled in below. Check it, change anything you like, then save."; ed.aiCls = "ok";
       drawEditor();
@@ -408,7 +502,7 @@
       else h.appendChild(el("span", "tag", "New"));
       if (pz && pz.plays) h.appendChild(el("span", "tag", pz.plays + (pz.plays === 1 ? " play" : " plays")));
       col.appendChild(h);
-      if (locked) col.appendChild(el("p", "note", "🔒 Live or already played, so it can't be changed."));
+      if (locked) col.appendChild(el("p", "note", "🔒 Live or already played: the words can't be changed. The archive notes below can."));
 
       const f = c.form;
       const row = el("div", "wfa-two");
@@ -452,6 +546,8 @@
       shuffle.disabled = locked;
       tools.appendChild(shuffle);
       col.appendChild(tools);
+      const recapBox = el("div", "wfa-recap");
+      if (!(pz && /^sample/.test(pz.source || ""))) col.appendChild(recapBox);
       const msg = el("p", "msg " + c.msgCls, c.msg); col.appendChild(msg);
       const acts = el("div", "acts"); col.appendChild(acts);
 
@@ -498,22 +594,26 @@
         acts.textContent = "";
         if (locked) return;
         const st = pz ? pz.status : null, canSave = v && v.ok && board && board.ok;
-        const save = btn(pz ? "Save" : editor.pool ? "Add to backup pool" : "Save draft", "solid", () => save_());
-        save.disabled = !canSave || !c.dirty; acts.appendChild(save);
+        // notes alone are saved without touching the puzzle (an approved puzzle stays approved); word changes save both
+        const save = btn(pz ? "Save" : editor.pool ? "Add to backup pool" : "Save draft", "solid", () => (pz && !c.dirty ? saveNotes() : save_()));
+        save.disabled = !(c.dirty ? canSave : pz && c.notesDirty); acts.appendChild(save);
         if (!editor.pool && (st === "draft" || !pz)) {
-          const ap = btn("Approve", "ok", async () => { if (c.dirty || !pz) { if (!(await save_(true))) return; } act("approve", "Approved."); });
-          ap.disabled = !canSave || editor.day < data.today; acts.appendChild(ap);
+          const ap = btn("Approve", "ok", async () => { if (c.dirty || c.notesDirty || !pz) { if (!(await save_(true))) return; } act("approve", "Approved, with its archive notes."); });
+          ap.disabled = !canSave || editor.day < data.today || !notesComplete();
+          if (!notesComplete()) ap.title = "Write the archive intro and all six notes first.";
+          acts.appendChild(ap);
         }
         if (st === "approved") acts.appendChild(btn("Unapprove", "", () => act("unapprove", "Back to draft.")));
         if (pz && st !== "backup") acts.appendChild(btn("Move to backup pool", "", () => act("backup", "Moved to the backup pool.")));
         if (pz && st !== "rejected") acts.appendChild(btn("Reject", "danger", () => act("reject", "Rejected. It won't be used.")));
       }
       async function save_(quiet) {
-        const body = { action: "save", id: pz ? pz.id : undefined, lang: c.lang, topic: f.topic, difficulty: f.difficulty, words: f.words, seed: f.seed };
+        const body = { action: "save", id: pz ? pz.id : undefined, lang: c.lang, topic: f.topic, difficulty: f.difficulty, words: f.words, seed: f.seed,
+          intro: f.intro, notes: f.notes, noteFor: f.noteFor };
         if (editor.pool) body.pool = true; else body.day = editor.day;
         const r = await post(body);
         if (!r) { c.msg = msgText; c.msgCls = "err"; msgText = ""; redraw(); return null; }
-        c.pz = r; c.dirty = false; c.msg = quiet ? "" : pz && pz.status === "approved" ? "Saved as a draft. Approve it again to put it live." : "Saved."; c.msgCls = "ok";
+        c.pz = r; c.dirty = false; c.notesDirty = false; c.form = formOf(r); c.msg = quiet ? "" : pz && pz.status === "approved" ? "Saved as a draft. Approve it again to put it live." : "Saved."; c.msgCls = "ok";
         redraw(); return r;
       }
       async function act(action, done) {
@@ -524,7 +624,102 @@
         redraw();
       }
       function redraw() { const cur = overlay.querySelector('.wfa-col[data-lang="' + c.lang + '"]'); if (cur) cur.replaceWith(drawCol(c)); }
+
+      /* the archive recap: an intro and a note per word, shown publicly after the day has ended everywhere */
+      const key = (w) => W.normalizeWord(String(w || "")).key;
+      const stale = (i) => !!f.notes[i].trim() && key(f.noteFor[i]) !== key(f.words[i].word);
+      const notesComplete = () => !!f.intro.trim() && f.notes.every((n, i) => n.trim() && !stale(i));
+      const words_ = (t) => (String(t || "").trim().match(/\S+/g) || []).length;
+      function recapStatus() {
+        if (!pz) return ["Not saved yet", ""];
+        const rt = pz.recapText;
+        if (pz.recap === "hidden") return ["Hidden from the archive", "bad"];
+        if (pz.recap === "none") return ["Not written", ""];
+        if (pz.recap === "written") return [pz.status === "approved" && pz.released ? "Waiting for your review" : "Written, not approved", ""];
+        if (pz.status !== "approved") return ["Approved", ""];
+        return pz.released ? ["Published", "ok"] : ["Approved · goes public " + new Date(rt.releaseAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }), "ok"];
+      }
+      function counter(n, lo, hi) { const s = el("span", "cnt" + (n && (n < lo || n > hi) ? " off" : ""), n + " words (" + lo + "–" + hi + ")"); return s; }
+      function area(value, rows, label, onInput) {
+        const t = el("textarea"); t.rows = rows; t.value = value; t.setAttribute("aria-label", label);
+        t.addEventListener("input", () => { onInput(t.value); c.notesDirty = true; drawActs(); drawRecapActs(); });
+        return t;
+      }
+      function regen(part, label) {
+        const b = btn("↻", "", async () => {
+          if (!v || !v.ok) { c.msg = "Fix the words first."; c.msgCls = "err"; return redraw(); }
+          b.disabled = true; b.textContent = "…";
+          const r = await aiPost({ action: "ai_note", lang: c.lang, topic: f.topic, words: f.words, part, intro: f.intro, notes: f.notes });
+          if (!r) { c.msg = msgText; c.msgCls = "err"; msgText = ""; return redraw(); }
+          if (part === "intro") f.intro = r.text; else { f.notes[part] = r.text; f.noteFor[part] = r.word; }
+          c.notesDirty = true; c.msg = ""; redraw();
+        });
+        b.title = "Rewrite with Claude"; b.setAttribute("aria-label", "Rewrite " + label + " with Claude");
+        b.disabled = !data.ai;
+        return b;
+      }
+      const recapActs = el("div", "acts");
+      function drawRecap() {
+        recapBox.textContent = "";
+        const [st, cls] = recapStatus();
+        const h4 = el("h4", null, "Archive recap"); h4.appendChild(el("span", "tag " + cls, st)); recapBox.appendChild(h4);
+        recapBox.appendChild(el("p", "note", "Shown on the public archive page once the day has ended everywhere (the next day, 12:00 UTC) and the notes are approved. Never shown before."));
+        const all = btn(editor.busyNotes === c.lang ? "Claude is writing…" : "✨ Write notes with Claude", "", async () => {
+          if (!v || !v.ok) { c.msg = "Fix the words first."; c.msgCls = "err"; return redraw(); }
+          const ed = editor; ed.busyNotes = c.lang; redraw();
+          const r = await aiPost({ action: "ai_recap", lang: c.lang, topic: f.topic, words: f.words });
+          if (editor !== ed) return;
+          ed.busyNotes = null;
+          if (!r) { c.msg = msgText; c.msgCls = "err"; msgText = ""; return redraw(); }
+          f.intro = r.intro; f.notes = r.notes.slice(); f.noteFor = r.noteFor.slice(); c.notesDirty = true;
+          c.msg = "Claude's notes are filled in below. Check the facts, edit anything, then save."; c.msgCls = "ok"; redraw();
+        });
+        all.disabled = !data.ai || !!editor.busyNotes;
+        recapBox.appendChild(all);
+        const il = el("div", "rl"); il.append(el("span", null, "Intro"), counter(words_(f.intro), 60, 120)); il.appendChild(regen("intro", "the intro"));
+        recapBox.append(il, area(f.intro, 4, "Archive intro (" + LANGS[c.lang] + ")", (x) => { f.intro = x; il.querySelector(".cnt").replaceWith(counter(words_(x), 60, 120)); }));
+        const ol = el("ol");
+        f.words.forEach((w, i) => {
+          const li = el("li"); li.style.setProperty("--wfc", COLORS[i]);
+          const name = (w.word || "Word " + (i + 1)).toUpperCase();
+          const rl = el("div", "rl"); rl.append(el("span", null, "Note " + (i + 1) + ": " + name), counter(words_(f.notes[i]), 40, 80)); rl.appendChild(regen(i, "the note for " + name));
+          li.append(rl, area(f.notes[i], 3, "Archive note for " + name, (x) => { f.notes[i] = x; f.noteFor[i] = w.word; rl.querySelector(".cnt").replaceWith(counter(words_(x), 40, 80)); }));
+          if (stale(i)) li.appendChild(el("p", "stale", "Written for " + String(f.noteFor[i]).toUpperCase() + ": it will be cleared when you save. Rewrite it for " + name + "."));
+          ol.appendChild(li);
+        });
+        recapBox.appendChild(ol);
+        recapBox.appendChild(recapActs);
+        drawRecapActs();
+      }
+      // publishing controls for a live or past puzzle (a future one is approved with the puzzle)
+      function drawRecapActs() {
+        recapActs.textContent = "";
+        if (!pz || pz.status !== "approved" || /^sample/.test(pz.source || "")) return;
+        if (locked) {
+          const s = btn("Save notes", "solid", saveNotes); s.disabled = !c.notesDirty; recapActs.appendChild(s);
+        }
+        if (pz.recap === "written" || (pz.recap === "none" && notesComplete())) {
+          const a = btn("Approve recap", "ok", async () => { if (c.notesDirty && !(await saveNotes(true))) return; recapAct("recap_approve", pz.released ? "Approved: it's on the archive now (within about 10 minutes)." : "Approved: it goes public after the day ends."); });
+          a.disabled = !notesComplete(); recapActs.appendChild(a);
+        }
+        if (pz.recap === "approved") recapActs.appendChild(btn("Unpublish recap", "", () => recapAct("recap_unapprove", "Unpublished: back to waiting for review.")));
+        if (pz.recap === "hidden") recapActs.appendChild(btn("Show in archive", "", () => recapAct("recap_hide", "Shown in the archive again.", { hidden: false })));
+        else if (pz.recap !== "none") recapActs.appendChild(btn("Hide from archive", "danger", () => recapAct("recap_hide", "Hidden from the archive.", { hidden: true })));
+      }
+      async function saveNotes(quiet) {
+        const r = await post({ action: "recap_save", id: c.pz.id, intro: f.intro, notes: f.notes.map((n, i) => (stale(i) ? "" : n)) });
+        if (!r) { c.msg = msgText; c.msgCls = "err"; msgText = ""; redraw(); return null; }
+        c.pz = r; c.notesDirty = false; c.form = formOf(r); c.msg = quiet === true ? "" : "Notes saved." + (r.recap === "approved" && r.released ? " The archive page updates within about 10 minutes." : ""); c.msgCls = "ok";
+        redraw(); return r;
+      }
+      async function recapAct(action, done, extra) {
+        const r = await post({ action, id: c.pz.id, ...(extra || {}) });
+        if (!r) { c.msg = msgText; c.msgCls = "err"; msgText = ""; redraw(); return; }
+        c.pz = r; c.msg = done; c.msgCls = "ok"; redraw();
+      }
+
       check();
+      drawRecap();
       return col;
     }
 

@@ -3,6 +3,8 @@
 //   planMonth  -> one topic per day (English and Spanish), avoiding recent topics
 //   writeDay   -> six words and hints for one day in both languages
 //   rewriteItem -> a new word (with hint) or just a new hint for one slot
+//   writeRecap  -> the archive intro and a note on each word, for ONE language (one call per language)
+//   rewriteRecapPart -> a new intro, or a new note for one word
 // Every result is checked against the puzzle rules and must produce a board before it is used.
 const W = require("../wordfinder.js");
 
@@ -69,13 +71,13 @@ function explain(e) {
   return new AiError("api", "Claude couldn't write this (error " + (status || "unknown") + ")." + tail);
 }
 
-async function ask(prompt, schema, maxTokens) {
-  const c = getClient();
+async function ask(prompt, schema, maxTokens, opts) {
+  const c = getClient(), o = opts || {};
   const base = {
     model: MODEL,
     max_tokens: maxTokens || 8000,
-    output_config: { effort: "medium", format: { type: "json_schema", schema } },
-    system: GUIDE,
+    output_config: { effort: o.effort || "medium", format: { type: "json_schema", schema } },
+    system: o.system || GUIDE,
     messages: [{ role: "user", content: prompt }],
   };
   let r;
@@ -169,4 +171,55 @@ Suggest one more word on the topic to replace ${cur.word || "the empty slot"}, w
   return { word, hint: String(data.hint || "").trim(), usage };
 }
 
-module.exports = { enabled, planMonth, writeDay, rewriteItem, check, AiError, MODEL, GUIDE };
+// ---- the archive recap: an intro and a note on each word, published after the day has ended everywhere ----
+const R = require("./_recap.js");
+const RECAP_GUIDE = `You write the short texts for the Linx WordFinder archive. Linx WordFinder is a free daily word-search game played in English and Spanish by all ages, including schoolchildren and families. After a day's puzzle has ended everywhere in the world, its archive page shows the topic, the six answers with the hints players saw, a short introduction and a note on each word. Readers have just played, or are looking up the answers.
+
+How to write:
+- Write in the puzzle's language. English uses American spelling. Spanish is neutral Spanish understood in Spain and Latin America, written naturally for Spanish speakers, never translated from English.
+- Plain prose only: one paragraph per text, no headings, lists, markdown, emoji or links.
+- The intro (${R.TEXT.introMin}–${R.TEXT.introMax} words) introduces the day's topic in an engaging, informative way and what ties the six words together. Don't list all six words.
+- Each note (${R.TEXT.noteMin}–${R.TEXT.noteMax} words) tells the reader something interesting about that word in the context of the topic: what it is, where it comes from, how it's used, where the word itself comes from, or a memorable fact. Add something the hint didn't say; don't repeat the hint. Write the word in normal capitalization (Peru, not PERU).
+- Accuracy matters more than surprise. Use only well-established facts. Avoid exact figures, dates and records unless they are widely known and certain. Never invent quotations, studies or statistics.
+- Family-friendly and neutral: no politics, religion, violence, current events, brands or living people. Nothing about other days' puzzles, scores, players, prizes or the website.
+- Speak to the reader about the game ("in today's puzzle…") at most once, in the intro, and never in the notes.`;
+
+const wordList = (words) => words.map((w, i) => `${i + 1}. ${w.display || w.word} (hint: "${w.hint}")`).join("\n");
+const LANG_NAME = (lang) => (lang === "es" ? "Spanish" : "English");
+
+/* the intro and six notes for one language's puzzle */
+async function writeRecap({ lang, topic, words, fix }) {
+  const schema = { type: "object", additionalProperties: false, required: ["intro", "notes"],
+    properties: { intro: { type: "string" }, notes: { type: "array", items: { type: "string" } } } };
+  const prompt = `Write the archive texts for this ${LANG_NAME(lang)} puzzle, in ${LANG_NAME(lang)}.
+Topic: ${topic}
+The six words, in order, with the hints players saw:
+${wordList(words)}
+
+Return the intro and exactly six notes, one for each word in the order given.${fix && fix.length ? `
+
+An earlier attempt had these problems; avoid them this time:
+${fix.map((x) => "- " + x).join("\n")}` : ""}`;
+  const { data, usage } = await ask(prompt, schema, 6000, { system: RECAP_GUIDE, effort: "low" });
+  const text = R.cleanText(data);
+  if (!Array.isArray(data.notes) || data.notes.length !== W.LIMITS.words) throw new AiError("bad_output", "Claude didn't write a note for every word. Try again.");
+  return { ...text, warnings: R.textWarnings(text, words, lang), usage };
+}
+
+/* a new intro (part "intro") or a new note for one word (part 0–5), different from the current one */
+async function rewriteRecapPart({ lang, topic, words, part, intro, notes }) {
+  const schema = { type: "object", additionalProperties: false, required: ["text"], properties: { text: { type: "string" } } };
+  const isIntro = part === "intro", w = isIntro ? null : words[part];
+  const cur = isIntro ? intro : notes && notes[part];
+  const prompt = `${LANG_NAME(lang)} puzzle. Topic: ${topic}
+The six words, in order, with the hints players saw:
+${wordList(words)}
+
+Write, in ${LANG_NAME(lang)}, ${isIntro ? `a new intro (${R.TEXT.introMin}–${R.TEXT.introMax} words)` : `a new note on ${w.display || w.word} (${R.TEXT.noteMin}–${R.TEXT.noteMax} words)`}.${cur ? ` It should differ from the current one:\n"${cur}"` : ""}`;
+  const { data, usage } = await ask(prompt, schema, 3000, { system: RECAP_GUIDE, effort: "low" });
+  const text = String(data.text || "").replace(/\s+/g, " ").trim().slice(0, isIntro ? R.TEXT.introChars : R.TEXT.noteChars);
+  if (!text) throw new AiError("bad_output", "Claude's answer was empty. Try again.");
+  return { text, usage };
+}
+
+module.exports = { enabled, planMonth, writeDay, rewriteItem, writeRecap, rewriteRecapPart, check, AiError, MODEL, GUIDE, RECAP_GUIDE };

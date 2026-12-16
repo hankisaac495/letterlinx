@@ -1113,7 +1113,7 @@ nav.locked button:not([aria-current="page"]) { opacity: .35; }
   /* ---------- game version ---------- */
   /* interface text follows the word language */
   // The build number shown on the Settings screen. Raise it by one (001.001 → 001.002) with every release to main.
-  const BUILD = "001.011";
+  const BUILD = "001.012";
   const t = (key, vars) => {
     let str = (window.LLX_I18N[mode.lang] || {})[key] ?? window.LLX_I18N.en[key] ?? key;
     for (const k in vars || {}) str = str.split("{" + k + "}").join(vars[k]);
@@ -2872,7 +2872,7 @@ nav.locked button:not([aria-current="page"]) { opacity: .35; }
   function openWfAdmin() {
     if (wfAdmin) return wfAdmin.reload();
     if (!wfAdminLoading) wfAdminLoading = new Promise((ok, no) => {
-      const sc = document.createElement("script"); sc.src = "wf-admin.js"; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc);
+      const sc = document.createElement("script"); sc.src = "wf-admin.js?v=" + BUILD; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc);
     }).then(() => { wfAdmin = window.LLX_WF_ADMIN($("wfAdmin"), { call }); })
       .catch(() => { wfAdminLoading = null; $("wfAdmin").textContent = "The WordFinder puzzle tools couldn't load. Reload the page to try again."; });
   }

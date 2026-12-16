@@ -43,7 +43,7 @@ function recapOf(row) {
   const r = (row && row.recap) || {};
   const notes = Array.isArray(r.notes) ? r.notes.slice(0, W.LIMITS.words).map((n) => String(n || "")) : [];
   while (notes.length < W.LIMITS.words) notes.push("");
-  return { intro: String(r.intro || ""), notes, approved: !!r.approved, approvedAt: r.approvedAt || null, hidden: !!r.hidden };
+  return { intro: String(r.intro || ""), notes, approved: !!r.approved, approvedAt: r.approvedAt || null, hidden: !!r.hidden, editedAt: r.editedAt || null };
 }
 // an intro and all six notes written
 const recapComplete = (row) => { const r = recapOf(row); return !!r.intro.trim() && r.notes.every((n) => n.trim()); };
@@ -62,6 +62,40 @@ function blockedReason(row, now) {
 }
 const isPublic = (row, now) => blockedReason(row, now) === null;
 
+// ---- writing and editing recaps (the Admin) ----
+// lengths the writer aims for; outside them the Admin shows a warning, but only an empty intro or note blocks approval
+const TEXT = { introMin: 60, introMax: 120, noteMin: 40, noteMax: 80, introChars: 1500, noteChars: 1000 };
+const countWords = (s) => (String(s || "").trim().match(/\S+/g) || []).length;
+const clean = (s, max) => String(s == null ? "" : s).replace(/\s+/g, " ").trim().slice(0, max);
+// an intro and six notes as typed or written by Claude: one paragraph each, trimmed, within the length caps
+function cleanText(input) {
+  const notes = (Array.isArray(input && input.notes) ? input.notes : []).slice(0, W.LIMITS.words).map((n) => clean(n, TEXT.noteChars));
+  while (notes.length < W.LIMITS.words) notes.push("");
+  return { intro: clean(input && input.intro, TEXT.introChars), notes };
+}
+// plain-language warnings for the Admin
+function textWarnings(t, words, lang) {
+  const es = lang === "es", out = [], name = (i) => (words && words[i] && (words[i].display || words[i].word)) || (es ? "palabra " : "word ") + (i + 1);
+  const n = countWords(t.intro);
+  if (!n) out.push("The intro is empty.");
+  else if (n < TEXT.introMin || n > TEXT.introMax) out.push(`The intro has ${n} words (aim for ${TEXT.introMin}–${TEXT.introMax}).`);
+  t.notes.forEach((x, i) => {
+    const k = countWords(x);
+    if (!k) out.push(`The note for ${name(i)} is empty.`);
+    else if (k < TEXT.noteMin || k > TEXT.noteMax) out.push(`The note for ${name(i)} has ${k} words (aim for ${TEXT.noteMin}–${TEXT.noteMax}).`);
+  });
+  return out;
+}
+// a note belongs to the word it was written for: when a word is changed, its note is cleared. `noteFor` lists the word
+// each note was written for (the editor sends it); without it the stored words are assumed.
+function keepNotes(notes, oldWords, newWords, noteFor) {
+  const key = (w) => W.normalizeWord(String((w && (w.word || w.display)) || w || "")).key;
+  return notes.map((n, i) => {
+    const was = noteFor && noteFor[i] != null ? noteFor[i] : oldWords && oldWords[i];
+    return key(was) && key(was) === key(newWords[i]) ? n : "";
+  });
+}
+
 // the newest date whose recap may be public at `now` (later dates are never even looked up)
 function latestReleasedDay(now) {
   const t = now == null ? Date.now() : +now;
@@ -70,4 +104,4 @@ function latestReleasedDay(now) {
 }
 
 module.exports = { HOUR, isDay, playOpens, playCloses, releaseAt, playable, canStart, released, dayOfRow, isSample, recapOf, recapComplete,
-  blockedReason, isPublic, latestReleasedDay };
+  blockedReason, isPublic, latestReleasedDay, TEXT, countWords, cleanText, textWarnings, keepNotes };
