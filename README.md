@@ -35,9 +35,71 @@ Screen instructions on iPhone and iPad. It is hidden once the game is running as
 - The official address is `https://www.letterlinx.com/` (English) and `/es/` (Spanish). Change `SITE` in
   `build-pages.js` if that moves.
 - `robots.txt`, `sitemap.xml` and `llms.txt` describe the site to crawlers.
-- Google AdSense (`ca-pub-2508666501518811`) is loaded in the head of every page, and `ads.txt` authorises it.
+- Google AdSense (`ca-pub-2508666501518811`) is loaded in the head of every page except the WordFinder archive
+  (see below), and `ads.txt` authorises it.
 - Google Tag Manager (`GTM-N3VRM45M`) is loaded in the page head. The game pushes these events to the data
   layer: `round_start`, `round_end` (score, words_found, new_high_score), `language_change`, `sign_up`, `login`.
+
+## Linx WordFinder archive
+
+Every past Linx WordFinder puzzle gets a public page with its six words, hints, a short intro, a note on each word,
+the solved board and (from 20 finishers) the day's aggregate stats. Plan and decisions: `docs/wordfinder-archive-plan.md`.
+
+- **Addresses:** `/wordfinder/archive/` (newest first, 60 per page, `?page=2`…), `/wordfinder/archive/2026/12` (a month),
+  `/wordfinder/archive/2026-12-15` (a day), `/wordfinder/archive/25` (301 to that puzzle's date), and the same under
+  `/es/`. `/wordfinder/archive/sitemap.xml` lists every public page in both languages and is named in `robots.txt`.
+- **Served by** `api/wordfinder.js` through the rewrites in `vercel.json` (the plan's 12 functions are all used).
+  The pages are complete server-rendered HTML (`api/_recap_page.js`, data in `api/_archive.js`): they read the same
+  with JavaScript off, load no game code, and are cached for 10 minutes at the edge.
+- **No spoilers:** date D is playable from D−1 10:00 UTC to D+1 12:00 UTC, and its page can go public only at
+  D+1 12:00 UTC, by the server's clock (`api/_recap.js`). New games stop 10 minutes before that so none is still
+  running. Before release, and for any recap that is hidden, not approved, or from a built-in sample day, every
+  address answers with the same 404, and nothing (index, month, sitemap, tags) mentions the day.
+- **Notes and approval (per language):** Claude writes the intro (60–120 words) and six notes (40–80 words) after the
+  day's words when a month is written, or from the editor; one request per language, on the server only. A puzzle
+  can't be approved without them, and approving it approves them. The Admin's "Archive recaps" list shows past
+  puzzles that need notes or review (with a button to have Claude draft all missing notes). After release the
+  words stay locked; notes can still be edited, unpublished or hidden.
+- **Environment settings:**
+  - `WF_ARCHIVE_ADS=1` turns on the ad slots (off by default). They appear only on public archive pages (a recap, the
+    index, a month), never on the game, its start and end screens, the Admin or a 404, and keep their space while loading.
+    `WF_ARCHIVE_AD_SLOT` can name an AdSense ad unit for them.
+  - `WF_RECAP_PLACEHOLDERS=1` (previews and local only, never production) shows recaps whose notes aren't written
+    yet, with placeholder text, for checking layouts.
+- **AdSense on archive pages:** these pages don't load the AdSense script (the rest of the site does). To load it,
+  set `ADSENSE_SCRIPT` in `api/_recap_page.js` to the script tag shown in the comment next to it: one line. It is then
+  included only on pages that have ad slots. `ads.txt` already covers the site.
+- **Privacy:** the archive adds no cookies, tags or tracking, and the pages load no analytics or ads by default.
+  Stats are aggregates of games already stored: number of players, median and fastest solved time, and the share
+  solved without hints, shown only when at least 20 players finished, with no names or individual results. The
+  Privacy page hasn't been changed. Suggested additions when it is next updated:
+  - under "Linx WordFinder": "The day after each puzzle, its archive page shows how the day went: how many people
+    played, the median and fastest times, and the share solved without hints. These are totals for everyone who
+    played; no names or individual results are shown, and nothing is shown for days with fewer than 20 finishers."
+  - if `ADSENSE_SCRIPT` is set: "The WordFinder archive pages also show Google AdSense ads" (the cookies section
+    already covers AdSense).
+- **Tests:** `npm test`. With `TEST_DATABASE_URL` set, the database checks and a browser end-to-end check
+  (`test/archive-e2e.test.js`, Playwright) also run.
+
+### Acceptance checklist
+
+| Check | Where it's tested |
+|---|---|
+| A day's recap is public only from D+1 12:00 UTC, by the server's clock, in every time zone | `test/recap.test.js` |
+| No new game of D starts in the last 10 minutes, so none runs past release | `test/recap.test.js` |
+| Before release: a 404, and the words appear in no HTML, JSON, sitemap, tags or browser file | `test/recap-leak.test.js`, `test/archive-e2e.test.js` |
+| Hidden, unapproved, incomplete and sample days give the same 404 and are never listed | `test/recap-leak.test.js`, `test/archive-e2e.test.js` |
+| A backup puzzle is used for one day only | `test/recap-db.test.js` |
+| Date URLs, numbered 301s, index pages, month pages, both languages | `test/recap-leak.test.js`, `test/archive-e2e.test.js` |
+| Page order: heading, intro, words with hints and notes, board with text alternative, stats (20+ finishers), links | `test/recap-leak.test.js`, `test/archive-e2e.test.js` |
+| One language per page; Spanish accents and Ñ | `test/recap-leak.test.js` |
+| Title, description without words, canonical, hreflang only between public pages, OG, Article and breadcrumb JSON-LD | `test/recap-leak.test.js` |
+| Sitemap lists only public pages, with lastmod; robots.txt names it | `test/recap-leak.test.js` |
+| Can't approve a puzzle without its intro and notes; notes follow their words; edits after release; hide | `test/recap-admin-db.test.js` |
+| Start-screen link; end-screen "See yesterday's answers" only once that recap is public | `test/archive-e2e.test.js` |
+| Ad slots off by default; only on public archive pages; space reserved; no AdSense script | `test/recap-leak.test.js` |
+| No game bundle, analytics or ad script on archive pages | `test/recap-leak.test.js` |
+| Accessibility (axe: no WCAG 2.1 AA issues, light and dark) and Lighthouse mobile 90+ | checked by hand: performance 99, accessibility 100, best practices 100, SEO 100 |
 
 ## Deploy on Vercel
 

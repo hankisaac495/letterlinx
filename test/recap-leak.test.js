@@ -95,6 +95,9 @@ test("a recap page is served only once released, and an unpublished one is the s
   assert.equal(live.code, 200);
   for (const w of WORDS) assert.ok(live.body.includes(w), w + " missing from the released page");
   assert.ok(!/How the day went/.test(live.body), "stats shown below 20 finishers");
+  // the page's parts, in order: heading, intro, words with hints and notes, board, day links, other links
+  const at = ["<h1>", '<p class="lead">', '<ol class="wlist">', '<svg class="board"', '<nav class="pager"', '<ul class="links">'].map((x) => live.body.indexOf(x));
+  assert.ok(at.every((x, i) => x > 0 && (i === 0 || x > at[i - 1])), "parts out of order: " + at);
   assert.ok(!/<script[^>]*\bsrc=/i.test(live.body), "the recap page loads no script file (no game bundle, no ads, no tags)");
 });
 
@@ -228,4 +231,29 @@ test("the archive sitemap lists only public pages, with lastmod, and only at the
   const robots = fs.readFileSync(path.join(ROOT, "robots.txt"), "utf8");
   assert.ok(robots.includes("Sitemap: https://www.letterlinx.com/wordfinder/archive/sitemap.xml"));
   assert.ok(!/Disallow: \/(es\/)?wordfinder/.test(robots));
+});
+
+// ---- phase 7: ad slots ----
+test("ad slots: none unless WF_ARCHIVE_ADS=1; then only on public archive pages, with their space reserved", async () => {
+  const day = "2026-12-15", t0 = R.releaseAt(day) + 1000;
+  delete process.env.WF_ARCHIVE_ADS;
+  const off = await get(fakeRow(day, "en"), day, t0);
+  assert.equal(off.code, 200); assert.ok(!off.body.includes('class="adslot"'));
+  process.env.WF_ARCHIVE_ADS = "1";
+  try {
+    const on = await get(fakeRow(day, "en"), day, t0);
+    assert.equal([...on.body.matchAll(/<aside class="adslot"/g)].length, 2);
+    assert.ok(/\.adslot \{[^}]*min-height: 280px/.test(on.body));
+    assert.ok(!/<script[^>]*\bsrc=/i.test(on.body), "the AdSense script is not loaded by default");
+    for (const [why, row, now] of [["unreleased", fakeRow(day, "en"), t0 - 2000], ["unapproved", fakeRow(day, "en", { intro: "i", notes: WORDS, approved: false }), t0]]) {
+      const r = await get(row, day, now);
+      assert.equal(r.code, 404); assert.ok(!r.body.includes('class="adslot"'), why);
+    }
+    const emptyIndex = await page(listPool("2026-12-17", 3), "index", Date.parse("2026-12-01T00:00:00Z"));
+    assert.ok(!emptyIndex.body.includes('class="adslot"'));
+    const es = await get(fakeRow(day, "es"), day, t0, "es");
+    assert.ok(es.body.includes('aria-label="Publicidad"'));
+  } finally { delete process.env.WF_ARCHIVE_ADS; }
+  // the game pages never get an archive slot
+  for (const f of ["index.html", "wordfinder/index.html", "es/wordfinder/index.html"]) assert.ok(!fs.readFileSync(path.join(ROOT, f), "utf8").includes("adslot"), f);
 });

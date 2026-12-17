@@ -118,9 +118,29 @@ svg.board { width: 100%; max-width: 330px; height: auto; --tile: var(--surface);
 .daylist time { color: var(--muted); font-size: .92rem; }
 .months { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px 16px; }
 .months .meta { color: var(--muted); font-size: .9rem; }
-.adslot { display: none; }
+.adslot { display: flex; flex-direction: column; gap: 4px; margin: 24px 0; min-height: 280px; }
+.adslot .adlabel { font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.adslot ins { display: block; flex: 1; min-height: 250px; background: var(--surface); border-radius: 12px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 `;
+
+/* ---- ad slots ----
+   Off unless WF_ARCHIVE_ADS=1. They exist only on public archive pages (a recap, the index with recaps in it, a month);
+   never on the game, its start and end screens, the Admin, or any page that isn't public (those are all the 404).
+   Each slot keeps its space while it loads, so the page doesn't jump. These pages don't load the AdSense script: to
+   load it, put the script tag in ADSENSE_SCRIPT (the one line below; see the README). WF_ARCHIVE_AD_SLOT names an
+   AdSense ad unit for the slots; without it the slots stay empty, reserved boxes. */
+const ADSENSE_SCRIPT = "";   // e.g. '<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2508666501518811" crossorigin="anonymous"></script>'
+const ADSENSE_CLIENT = "ca-pub-2508666501518811";
+const adsOn = () => process.env.WF_ARCHIVE_ADS === "1";
+function adSlot(lang, name) {
+  if (!adsOn()) return "";
+  const unit = /^\d{4,20}$/.test(process.env.WF_ARCHIVE_AD_SLOT || "") ? process.env.WF_ARCHIVE_AD_SLOT : "";
+  return `<aside class="adslot" data-slot="${name}" aria-label="${lang === "es" ? "Publicidad" : "Advertisement"}"><span class="adlabel" aria-hidden="true">${lang === "es" ? "Publicidad" : "Advertisement"}</span>` +
+    `<ins class="adsbygoogle" data-ad-client="${ADSENSE_CLIENT}"${unit ? ` data-ad-slot="${unit}"` : ""} data-ad-format="auto" data-full-width-responsive="true"></ins>` +
+    (ADSENSE_SCRIPT && unit ? "<script>(window.adsbygoogle = window.adsbygoogle || []).push({});</script>" : "") + `</aside>`;
+}
+const adHead = (body) => (adsOn() && ADSENSE_SCRIPT && body.includes('class="adslot"') ? ADSENSE_SCRIPT + "\n" : "");
 
 /* search and sharing tags. o = { lang, url, title, description, alternates: { en, es } (urls of the pages in each
    language that are public, or null), type: "article" | "website", crumbs: [[name, url], ...], article: {...} | null } */
@@ -169,7 +189,7 @@ function shell({ lang, title, description, url, body, head = "", status, noindex
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(title)}</title>
-${description ? `<meta name="description" content="${esc(description)}">\n` : ""}${status === 404 || noindex ? '<meta name="robots" content="noindex">\n' : ""}${url ? `<link rel="canonical" href="${SITE}${url}">\n` : ""}${head}<meta name="theme-color" content="#0C6B7A">
+${description ? `<meta name="description" content="${esc(description)}">\n` : ""}${status === 404 || noindex ? '<meta name="robots" content="noindex">\n' : ""}${url ? `<link rel="canonical" href="${SITE}${url}">\n` : ""}${head}${adHead(body)}<meta name="theme-color" content="#0C6B7A">
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -253,12 +273,12 @@ function recapPage(d) {
   const body = `${crumbNav(d.lang, crumbs)}
 <h1>${esc(heading)}</h1>
 <p class="lead">${esc(d.intro)}</p>
-<div class="adslot" data-slot="recap-intro"></div>
+${adSlot(d.lang, "recap-intro")}
 <h2>${esc(t.words)}</h2>
 <ol class="wlist">
 ${words}
 </ol>
-<div class="adslot" data-slot="recap-words"></div>
+${adSlot(d.lang, "recap-words")}
 <h2>${esc(t.board)}</h2>
 <div class="boardwrap">${boardSvg(d.lang, d)}</div>
 ${st}
@@ -307,7 +327,7 @@ ${d.months.map((m) => `  <li><a href="${monthUrl(d.lang, m.ym)}">${esc(fmtMonth(
 </ul>` : "";
   const body = `<h1>${esc(t.archive)}</h1>
 <p class="lead">${esc(t.indexLead)}</p>
-<div class="adslot" data-slot="index-top"></div>
+${d.items.length ? adSlot(d.lang, "index-top") : ""}
 ${d.items.length ? groups : `<p>${esc(t.empty)}</p>`}
 ${pager}
 ${months}
@@ -328,7 +348,7 @@ function monthPage(d) {
   const body = `${crumbNav(d.lang, [[t.site, homeUrl(d.lang)], [t.archive, base(d.lang) + "/"], [m, monthUrl(d.lang, d.ym)]])}
 <h1>${esc(t.game)} · ${esc(m)}</h1>
 <p class="lead">${esc(t.monthLead(m))}</p>
-<div class="adslot" data-slot="month-top"></div>
+${adSlot(d.lang, "month-top")}
 ${dayList(d.lang, d.items)}
 <nav class="pager" aria-label="${d.lang === "es" ? "Meses" : "Months"}">
   ${d.prev ? `<a href="${monthUrl(d.lang, d.prev)}" rel="prev">← ${esc(t.prevMonth)}</a>` : "<span></span>"}
@@ -354,4 +374,4 @@ function notFoundPage(lang) {
 <ul class="links"><li><a href="${lang === "es" ? "/es/wordfinder/" : "/wordfinder/"}">${esc(t.today)}</a></li><li><a href="${base(lang)}/">${esc(t.index)}</a></li></ul>` });
 }
 
-module.exports = { seoHead, SITE, COLORS, INKS, T, tr, esc, base, recapUrl, monthUrl, indexUrl, fmtMonth, groupByMonth, indexPage, monthPage, fmtDate, fmtTime, boardSvg, shell, recapPage, notFoundPage };
+module.exports = { adSlot, seoHead, SITE, COLORS, INKS, T, tr, esc, base, recapUrl, monthUrl, indexUrl, fmtMonth, groupByMonth, indexPage, monthPage, fmtDate, fmtTime, boardSvg, shell, recapPage, notFoundPage };

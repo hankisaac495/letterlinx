@@ -1,5 +1,8 @@
 # Linx WordFinder Daily Recap Archive: plan (phase 1)
 
+> Built in phases 2–7 on branch `wf-archive`. How it works now, settings and the acceptance checklist: see the
+> "Linx WordFinder archive" section of the README.
+
 ## What exists and gets reused
 
 | Piece | Where | Used for |
