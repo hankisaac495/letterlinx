@@ -4,7 +4,7 @@ global.window = global.window || {}; require("../words.js");
 const list = window.LLX_WORDS.split("|"), words = new Set(list);
 
 test("words added on request are in the English dictionary", () => {
-  for (const w of ["indian", "indians"]) assert.ok(words.has(w), w);
+  for (const w of ["indian", "indians", "zen"]) assert.ok(words.has(w), w);
 });
 
 test("the English dictionary is lowercase, sorted and has no duplicates", () => {
